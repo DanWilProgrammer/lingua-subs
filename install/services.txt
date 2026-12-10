@@ -1,0 +1,19 @@
+# Translation services the installers offer, in this order.
+# Both install.ps1 and install.sh read this file, so a new service only
+# needs one line here. Any service with an OpenAI-style /chat/completions
+# address works.
+#
+# name | shown as | base address | where to get a key | note
+
+gemini     | Google Gemini                     | https://generativelanguage.googleapis.com/v1beta/openai | https://aistudio.google.com/apikey          | free tier
+openrouter | OpenRouter                        | https://openrouter.ai/api/v1                            | https://openrouter.ai/keys                  | free and paid models
+groq       | Groq                              | https://api.groq.com/openai/v1                          | https://console.groq.com/keys               | free tier
+cerebras   | Cerebras                          | https://api.cerebras.ai/v1                              | https://cloud.cerebras.ai                   | free tier
+mistral    | Mistral                           | https://api.mistral.ai/v1                               | https://console.mistral.ai/api-keys         | free tier and paid
+openai     | OpenAI                            | https://api.openai.com/v1                               | https://platform.openai.com/api-keys        | paid
+claude     | Anthropic Claude                  | https://api.anthropic.com/v1                            | https://console.anthropic.com/settings/keys | paid
+deepseek   | DeepSeek                          | https://api.deepseek.com/v1                             | https://platform.deepseek.com/api_keys      | paid, cheap
+xai        | xAI Grok                          | https://api.x.ai/v1                                     | https://console.x.ai                        | paid
+ollama     | Ollama on this computer           | http://localhost:11434/v1                               |                                             | free, private, needs a good graphics card
+lmstudio   | LM Studio on this computer        | http://localhost:1234/v1                                |                                             | free, private
+custom     | Another OpenAI-compatible service |                                                         |                                             | you type the address

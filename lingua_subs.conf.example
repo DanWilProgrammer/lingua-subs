@@ -2,21 +2,33 @@
 # the # in front of anything you want to change.
 
 ### Transcription ###########################################################
-# Path to faster-whisper-xxl (https://github.com/Purfview/whisper-standalone-win)
-#whisper_path=~~/Faster-Whisper-XXL/faster-whisper-xxl.exe
-# large-v2 is the most accurate; medium or small are faster and fine on CPU
+# Which program turns speech into text: auto, xxl (Faster-Whisper-XXL) or
+# ctranslate2 (whisper-ctranslate2). auto uses whichever is installed.
+#whisper_engine=auto
+# Where it is. Empty = look in the usual places (mpv's folder, PATH,
+# ~/.local/bin, Homebrew).
+#whisper_path=
+# large-v2 is the most accurate; medium or small are faster and fine on a processor
 #model=large-v2
-# cuda (NVIDIA graphics card) or cpu
-#device=cuda
+# cuda (NVIDIA graphics card), cpu, or auto to let the program decide
+#device=auto
 # Spoken language of the video, e.g. en. Empty = detect it.
 #language=
 #max_line_width=50
+# Usually best left alone
+#compute_type=
+#threads=0
+# Anything else to pass to the program, separated by spaces
+#whisper_extra_args=
 
 ### Speakers ################################################################
 #diarize=yes
 # pyannote_v3.1 is fast. reverb_v2 is slower and often better with people
 # talking over each other (personal, non-commercial use only).
 #diarize_model=pyannote_v3.1
+# whisper-ctranslate2 only: a Hugging Face token for speaker detection.
+# The installer keeps it in your keyring and writes keychain:huggingface.
+#hf_token=
 # Set this if you always watch the same kind of video, otherwise use
 # "Detect voices again" in the menu for a single video. 0 = automatic.
 #num_speakers=0
@@ -25,21 +37,79 @@
 
 ### Translation #############################################################
 # Services and keys live in lingua_subs_providers.conf, not here.
+# Only use services on this computer (Ollama, LM Studio)
+#local_only=no
+# Stop after this many online requests a day (0 = no limit). Useful with paid keys.
+#max_requests_per_day=0
 #api_rate=10
 #api_temperature=0.3
 # Shown at the top of the language menu
 #favorite_languages=Spanish,Brazilian Portuguese
 # Anything missing from the list
 #extra_languages=Klingon
+# Also offer Latin, Ancient Greek, Classical Chinese and other ancient
+# languages. Their translations are much rougher than for Spanish or French.
+#ancient_languages=no
+
+### Word lookup and flashcards ##############################################
+# Press the lookup key on a line to pick a word and have it explained.
+# Each new word costs one AI request.
+#word_lookup=no
+# Always show the example sentence (otherwise one click reveals it)
+#lookup_examples=no
+# Language the explanations are written in
+#native_language=English
+# Where cards go: anki, file or both. With anki, cards are saved to the
+# file while Anki is closed.
+#flashcards=anki
+# Tab-separated file any flashcard app can import. Empty = Documents.
+#cards_file=
+#card_screenshot=yes
+# Where "Save the subtitles as files" puts them. Empty = Documents/lingua-subs
+#export_dir=
+# Anki needs the AnkiConnect add-on (code 2055492159) and has to be open.
+#anki_url=http://127.0.0.1:8765
+# Created when missing
+#anki_deck=lingua-subs
+# Empty = a "lingua-subs" note type, created when missing. To use your own,
+# name it here together with its front and back fields.
+#anki_note_type=
+#anki_front_field=Front
+#anki_back_field=Back
+#anki_tags=lingua-subs
+# A subdeck per video, and in it one per language pair:
+# lingua-subs::<video title>::English - Spanish
+#anki_subdecks=yes
+# Where Anki is, for "Open Anki". Empty = the usual places.
+#anki_path=
+# Sound on cards: off, voice (Anki reads it with the computer's voice) or
+# clip (the line from the video, in the speaker's own voice; needs ffmpeg)
+#card_audio=off
+
+### Answering what someone said #############################################
+# The answer key pauses on the last line said; type or speak an answer and
+# the AI marks it. Speaking needs ffmpeg and is turned into text by Whisper.
+# Empty = the default microphone. On Windows, the name Windows shows for
+# it, e.g. Microphone (USB Audio)
+#microphone=
+# Whisper model for spoken answers. Empty = the same as model; small is
+# quicker on a processor.
+#voice_model=
 
 ### Files ###################################################################
-# Give it a folder of its own: old files in it are deleted after keep_days.
+# Where transcripts and translations are kept. Empty = the system's cache
+# folder. Give it a folder of its own: old files in it are deleted after keep_days.
 #cache_dir=
+# Days saved subtitles stay after you last used them; 0 = until you delete
+# them. Also in the menu: Settings > Keep saved subtitles for.
 #keep_days=5
 # Show saved subtitles again when a video is reopened
 #auto_load=yes
 #ytdl_path=
 #ytdl_auto_update=no
+# For the microphone and flashcard clips. Empty = look in the usual places,
+# including next to Faster-Whisper-XXL.
+#ffmpeg_path=
 
 ### Look ####################################################################
 # A theme from lingua-subs/themes or script-opts/lingua-subs-themes
@@ -77,11 +147,42 @@
 # Font used by the dyslexia mode (falls back to your normal font if missing)
 #dyslexia_font=OpenDyslexic
 
+### The box: word lookup, answers and "Check my setup" ###################
+# Empty font = the subtitle font
+#panel_font=
+#panel_size=30
+# Width in percent of the screen; position center, top or bottom
+#panel_width=62
+#panel_position=center
+#panel_color=#1B1D2A
+#panel_opacity=92
+#panel_text_color=#FFFFFF
+#panel_accent_color=#7FD2FF
+#panel_corners=18
+# How strongly secondary text (translations, hints) shows, in percent
+#panel_dim=65
+# Translations in the box in italics (the dyslexia mode turns them off)
+#panel_italics=yes
+
+### Messages on screen ######################################################
+# top-left, top-right or below-title-bar (under uosc's title bar)
+#message_position=top-left
+#message_size=28
+# all, or important: only problems and answers to keys you pressed.
+# The messages key switches between the two.
+#messages=all
+# Now and then a one-line tip about a feature, each shown once
+#tips=yes
+
 ### Keys (empty = off) ######################################################
 #key_menu=Alt+g
 #key_names=Alt+n
 #key_redo_names=Ctrl+Alt+n
 #key_status=Alt+i
+#key_lookup=Alt+w
+#key_hide_translation=Alt+t
+#key_messages=Alt+m
+#key_answer=Alt+a
 #key_pause_each_line=Alt+p
 #key_replay_line=Alt+r
 #key_previous_line=Ctrl+LEFT

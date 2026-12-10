@@ -38,6 +38,19 @@ M.defaults = {
     chars_per_line = 64,
     min_font_size = 36,
     min_duration = 0,               -- seconds a line stays up at least, if the gap allows
+
+    -- the box used for answering a line and for "Check my setup"
+    panel_font = "",                -- empty = the subtitle font
+    panel_size = 30,
+    panel_width = 62,               -- percent of the screen
+    panel_position = "center",      -- center | top | bottom
+    panel_color = "#1B1D2A",
+    panel_opacity = 92,             -- percent
+    panel_text_color = "#FFFFFF",
+    panel_accent_color = "#7FD2FF",
+    panel_corners = 18,
+    panel_dim = 65,                 -- percent opacity of secondary text in the box
+    panel_italics = true,           -- translations in the box in italics
 }
 
 -- Accessibility modes sit on top of whatever theme is active and can
@@ -60,6 +73,7 @@ M.modes = {
             bold = false, italic = false, letter_spacing = 2, shadow = 0,
             background = true, background_opacity = 75,
             chars_per_line = 44, min_font_size = 44, second_font_size = 44,
+            panel_font = "", panel_opacity = 97, panel_italics = false,
         },
     },
     high_contrast = {
@@ -69,6 +83,8 @@ M.modes = {
             bold = true, background = true, background_color = "#000000", background_opacity = 100,
             text_color = "#FFFFFF", speaker_colors = "#FFFFFF,#FFFF00,#00FFFF,#00FF00",
             second_color = "#FFFFFF",
+            panel_color = "#000000", panel_opacity = 100, panel_text_color = "#FFFFFF", panel_accent_color = "#FFFF00",
+            panel_dim = 100,
         },
     },
     large_text = {
@@ -159,6 +175,7 @@ local function bgr(hex)
     if not r then return "FFFFFF" end
     return (b .. g .. r):upper()
 end
+M.bgr = bgr
 
 local function ass_time(t)
     local cs = math.floor(t * 100 + 0.5)
@@ -166,9 +183,12 @@ local function ass_time(t)
         math.floor(cs / 100) % 60, cs % 100)
 end
 
+-- Text from the AI or a transcript must never act as formatting:
+-- braces start style tags and a backslash starts \N-style escapes.
 local function clean(text)
-    return (text:gsub("[\r\n]+", " "):gsub("{", "("):gsub("}", ")"))
+    return (text:gsub("[\r\n]+", " "):gsub("{", "("):gsub("}", ")"):gsub("\\", "/"))
 end
+M.escape = clean
 
 local function char_count(text)
     local _, n = text:gsub("[^\128-\191]", "")
@@ -220,7 +240,7 @@ function M.render(cues, names, look)
             .. "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, "
             .. "MarginL, MarginR, MarginV, Encoding",
         string.format("Style: Default,%s,%d,&H00%s,&H00FFFFFF,&H%s%s,&H80000000,%d,%d,0,0,100,100,%s,0,%d,%s,%s,%d,%d,%d,%d,1",
-            look.font, px(look.font_size), bgr(look.text_color),
+            (look.font:gsub("[,\r\n{}\\]", "")), px(look.font_size), bgr(look.text_color),
             boxed and alpha or "00", bgr(boxed and look.background_color or look.outline_color),
             look.bold and -1 or 0, look.italic and -1 or 0, tostring(look.letter_spacing),
             boxed and 3 or 1, tostring(boxed and px(6) or look.outline * scale), tostring(boxed and 0 or look.shadow),

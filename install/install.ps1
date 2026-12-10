@@ -1,7 +1,7 @@
 # lingua-subs installer for Windows (mpv and mpv.net).
 #
-#   From a downloaded copy:   powershell -ExecutionPolicy Bypass -File install.ps1
-#   Straight from GitHub:     irm https://raw.githubusercontent.com/OWNER/lingua-subs/main/install.ps1 | iex
+#   From a downloaded copy:   powershell -ExecutionPolicy Bypass -File install\install.ps1
+#   Straight from GitHub:     irm https://raw.githubusercontent.com/DanWilProgrammer/lingua-subs/main/install/install.ps1 | iex
 #
 # Safe to run again: it updates the script and leaves your settings alone.
 
@@ -11,7 +11,11 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Repo = "OWNER/lingua-subs"
+# Windows PowerShell 5.1 still offers old TLS versions that GitHub refuses,
+# and its progress bar makes downloads many times slower.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+$ProgressPreference = "SilentlyContinue"
+$Repo = "DanWilProgrammer/lingua-subs"
 
 function Say($text, $color = "Gray") { Write-Host $text -ForegroundColor $color }
 function Ask($question, $default = "") {
@@ -22,6 +26,38 @@ function Ask($question, $default = "") {
     return $answer.Trim()
 }
 function Yes($question, $default = "y") { return (Ask "$question (y/n)" $default) -match '^[yYjJ]' }
+
+# Keys are stored encrypted with Windows DPAPI: only this Windows account
+# on this computer can read them back, so a copied or synced config
+# folder leaks nothing. mpv unlocks them with the same call the check
+# below makes.
+try { Add-Type -AssemblyName System.Security -ErrorAction Stop } catch { }
+function Protect-Key($key) {
+    if ($key -eq "" -or $key.StartsWith("dpapi:")) { return $key }
+    $bytes = [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($key), $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+    return "dpapi:" + [Convert]::ToBase64String($bytes)
+}
+function Test-Unlock($protected) {
+    $blob = $protected.Substring(6)
+    $script = "Add-Type -AssemblyName System.Security; foreach(`$b in @('$blob')){ [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String(`$b), `$null, 'CurrentUser')) }"
+    try {
+        $out = & powershell -NoProfile -NonInteractive -Command $script 2>$null
+        return [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("$out".Trim()))
+    } catch { return "" }
+}
+function Protect-Line($line) {
+    $parts = $line -split '\|', 4
+    if ($line -match '^\s*#' -or $parts.Count -lt 4) { return $line }
+    $key = $parts[2].Trim()
+    if ($key -eq "" -or $key.StartsWith("dpapi:")) { return $line }
+    $locked = ""
+    try { $locked = Protect-Key $key } catch { }
+    if ($locked -eq "" -or (Test-Unlock $locked) -ne $key) {
+        Say "Could not encrypt the key for $($parts[0].Trim()) on this PC - it stays readable in the file." "Yellow"
+        return $line
+    }
+    return "$($parts[0].Trim()) | $($parts[1].Trim()) | $locked | $($parts[3].Trim())"
+}
 
 # ---------------------------------------------------------------- where is mpv
 
@@ -46,8 +82,8 @@ Say "Installing into $ConfigDir" "Cyan"
 # ---------------------------------------------------------------- copy the script
 
 $source = $null
-if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "lingua-subs\main.lua"))) {
-    $source = $PSScriptRoot
+if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "..\lingua-subs\main.lua"))) {
+    $source = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 } else {
     $zip = Join-Path $env:TEMP "lingua-subs.zip"
     $unpacked = Join-Path $env:TEMP "lingua-subs-download"
@@ -74,6 +110,7 @@ $conf = Join-Path $opts "lingua_subs.conf"
 $cacheDir = ""
 $imported = @()
 
+$oldKeyFiles = @()
 $oldScript = Join-Path $scripts "sub-fastwhisper.lua"
 if (Test-Path $oldScript) {
     Say ""
@@ -113,6 +150,7 @@ if (Test-Path $oldScript) {
                 }
             }
             Say "Imported $($imported.Count) translation service(s) with their models." "Green"
+            $oldKeyFiles = @($oldConf, $oldProviders) | Where-Object { Test-Path $_ }
         }
     }
 }
@@ -165,26 +203,35 @@ if ($whisper -eq "") {
     Say "Found Faster-Whisper-XXL at $whisper" "Green"
 }
 
+# ---------------------------------------------------------------- ffmpeg
+
+# Speaking your answers, and sound clips on flashcards, use ffmpeg.
+$ffmpegFound = [bool](Get-Command "ffmpeg.exe" -ErrorAction SilentlyContinue) -or
+    (Test-Path "$env:LOCALAPPDATA\Microsoft\WinGet\Links\ffmpeg.exe") -or
+    ($whisper -and (Test-Path (Join-Path (Split-Path $whisper) "ffmpeg.exe")))
+if (-not $ffmpegFound) {
+    Say ""
+    Say "Answering out loud, and sound clips on flashcards, use ffmpeg (free, about 100 MB)."
+    if ((Get-Command "winget.exe" -ErrorAction SilentlyContinue) -and (Yes "Install it with winget?")) {
+        & winget install --id Gyan.FFmpeg --exact --accept-source-agreements --accept-package-agreements
+        if ($LASTEXITCODE -eq 0) { Say "ffmpeg installed." "Green" }
+        else { Say "winget could not install it. Typing answers works without it." "Yellow" }
+    } else {
+        Say "Skipped. Typing answers works without it; get it later from https://www.gyan.dev/ffmpeg/builds" "Yellow"
+    }
+}
+
 $hasNvidia = [bool](Get-Command "nvidia-smi.exe" -ErrorAction SilentlyContinue)
 $device = "cpu"; $model = "small"
 if ($hasNvidia) { $device = "cuda"; $model = "large-v2" }
 
 # ---------------------------------------------------------------- translation services
 
-$catalog = @(
-    @{ n = "gemini";     t = "Google Gemini";            u = "https://generativelanguage.googleapis.com/v1beta/openai"; k = "https://aistudio.google.com/apikey";       note = "free tier" },
-    @{ n = "openrouter"; t = "OpenRouter";               u = "https://openrouter.ai/api/v1";                            k = "https://openrouter.ai/keys";               note = "free and paid models" },
-    @{ n = "groq";       t = "Groq";                     u = "https://api.groq.com/openai/v1";                          k = "https://console.groq.com/keys";            note = "free tier" },
-    @{ n = "cerebras";   t = "Cerebras";                 u = "https://api.cerebras.ai/v1";                              k = "https://cloud.cerebras.ai";                note = "free tier" },
-    @{ n = "mistral";    t = "Mistral";                  u = "https://api.mistral.ai/v1";                               k = "https://console.mistral.ai/api-keys";      note = "paid" },
-    @{ n = "openai";     t = "OpenAI";                   u = "https://api.openai.com/v1";                               k = "https://platform.openai.com/api-keys";     note = "paid" },
-    @{ n = "claude";     t = "Anthropic Claude";         u = "https://api.anthropic.com/v1";                            k = "https://console.anthropic.com/settings/keys"; note = "paid" },
-    @{ n = "deepseek";   t = "DeepSeek";                 u = "https://api.deepseek.com/v1";                             k = "https://platform.deepseek.com/api_keys";   note = "paid, cheap" },
-    @{ n = "xai";        t = "xAI Grok";                 u = "https://api.x.ai/v1";                                     k = "https://console.x.ai";                     note = "paid" },
-    @{ n = "ollama";     t = "Ollama on this computer";  u = "http://localhost:11434/v1";                               k = "";                                         note = "free, private, needs a good GPU" },
-    @{ n = "lmstudio";   t = "LM Studio on this computer"; u = "http://localhost:1234/v1";                              k = "";                                         note = "free, private" },
-    @{ n = "custom";     t = "Another OpenAI-compatible service"; u = "";                                               k = "";                                         note = "you enter the address" }
-)
+# The list of services lives in services.txt, shared with install.sh.
+$catalog = @(Get-Content (Join-Path $source "install\services.txt") | Where-Object { $_ -match '\|' -and $_ -notmatch '^\s*#' } | ForEach-Object {
+    $f = @($_ -split '\|' | ForEach-Object { $_.Trim() })
+    @{ n = $f[0]; t = $f[1]; u = $f[2]; k = $f[3]; note = $f[4] }
+})
 
 function Get-Models($url, $key) {
     $headers = @{}
@@ -215,8 +262,8 @@ $lines = @($imported)
 if (-not $SkipServices -and ($imported.Count -eq 0) -and (Test-Path $providers)) {
     Say ""
     Say "Translation services are already set up ($providers)."
+    $lines = @(Get-Content $providers | Where-Object { $_ -notmatch '^\s*#' -and $_.Trim() })
     if (-not (Yes "Add another one?" "n")) { $SkipServices = $true }
-    else { $lines = @(Get-Content $providers | Where-Object { $_ -notmatch '^\s*#' -and $_.Trim() }) }
 }
 
 if (-not $SkipServices) {
@@ -269,10 +316,16 @@ if (-not $SkipServices) {
 }
 
 if ($lines.Count -gt 0) {
+    $before = @($lines | Where-Object { ($_ -split '\|', 4)[2] -match 'dpapi:' }).Count
+    $lines = @($lines | ForEach-Object { Protect-Line $_ })
+    $after = @($lines | Where-Object { ($_ -split '\|', 4)[2] -match 'dpapi:' }).Count
+    if ($after -gt $before) { Say "Encrypted $($after - $before) API key(s): they only work for your Windows account on this PC." "Green" }
     $header = @(
         "# Translation services, tried from top to bottom, models from left to right.",
         "#   name | base address | api key | model, model, ...",
-        "# Keep this file to yourself: it holds your keys."
+        "# Keys starting with dpapi: are encrypted for your Windows account. To change one,",
+        "# run the installer again or paste the plain key over it (it gets encrypted next run).",
+        "# Keep this file to yourself anyway."
     )
     Set-Content $providers ($header + $lines) -Encoding ascii
     Say "Saved $($lines.Count) service(s) to $providers" "Green"
@@ -281,10 +334,54 @@ if ($lines.Count -gt 0) {
     Say "run this installer again any time to add one." "Yellow"
 }
 
+# ---------------------------------------------------------------- dyslexia font
+
+# mpv's subtitle renderer loads every font in mpv's own fonts folder, so the
+# font works there without installing it for all of Windows or admin rights.
+$fontDir = Join-Path $ConfigDir "fonts"
+$fontFound = [bool](Get-ChildItem $fontDir -Filter "OpenDyslexic*" -ErrorAction SilentlyContinue)
+foreach ($hive in "HKLM", "HKCU") {
+    $fonts = Get-ItemProperty "${hive}:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts" -ErrorAction SilentlyContinue
+    if ($fonts -and ($fonts.PSObject.Properties.Name -match 'OpenDyslexic')) { $fontFound = $true }
+}
+if (-not $fontFound) {
+    Say ""
+    Say "The dyslexia-friendly mode uses OpenDyslexic, a free font designed for readers"
+    Say "with dyslexia (SIL Open Font License, about 360 KB). It is not installed yet."
+    if (Yes "Install it for mpv?" "n") {
+        New-Item -ItemType Directory -Force -Path $fontDir | Out-Null
+        $base = "https://raw.githubusercontent.com/antijingoist/opendyslexic/main/compiled"
+        foreach ($name in "OpenDyslexic-Regular.otf", "OpenDyslexic-Bold.otf") {
+            $target = Join-Path $fontDir $name
+            try {
+                Invoke-WebRequest "$base/$name" -OutFile $target -UseBasicParsing
+                # every OpenType font of this kind starts with "OTTO"
+                if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($target), 0, 4) -ne "OTTO") { Remove-Item $target -Force }
+            } catch {
+                if (Test-Path $target) { Remove-Item $target -Force }
+            }
+        }
+        if (Test-Path (Join-Path $fontDir "OpenDyslexic-Regular.otf")) {
+            Say "OpenDyslexic installed for mpv. Turn the mode on under Alt+G > Settings & accessibility." "Green"
+        } else {
+            Say "Could not download the font. Get it from https://opendyslexic.org and put the .otf files in $fontDir" "Yellow"
+        }
+    }
+}
+
 # ---------------------------------------------------------------- settings file
 
 if (-not (Test-Path $conf)) {
+    Say ""
+    Say "A few preferences (all can be changed later in the menu)" "Cyan"
+    $native = Ask "Which language do you speak best? Explanations and marks are written in it" "English"
+    $keep = Ask "Days to keep saved subtitles after you last watch a video (0 = until you delete them)" "5"
+    if ($keep -notmatch '^\d+$') { $keep = "5" }
+    $ancient = Yes "Also offer ancient languages such as Latin and Ancient Greek? Their translations are much rougher" "n"
     $example = Get-Content (Join-Path $source "lingua_subs.conf.example")
+    if ($native -ne "English") { $example = $example -replace '^#native_language=.*', "native_language=$native" }
+    if ($keep -ne "5") { $example = $example -replace '^#keep_days=.*', "keep_days=$keep" }
+    if ($ancient) { $example = $example -replace '^#ancient_languages=.*', "ancient_languages=yes" }
     $example = $example -replace '^#whisper_path=.*', "whisper_path=$whisper"
     $example = $example -replace '^#device=.*', "device=$device"
     $example = $example -replace '^#model=.*', "model=$model"
@@ -292,13 +389,52 @@ if (-not (Test-Path $conf)) {
         $example = $example -replace '^#cache_dir=.*', "cache_dir=$cacheDir"
         New-Item -ItemType File -Force -Path (Join-Path $cacheDir ".lingua-subs-cache") | Out-Null
     }
-    Set-Content $conf $example -Encoding ascii
+    # UTF-8 without a byte order mark, so a language like Français survives
+    [IO.File]::WriteAllLines($conf, [string[]]$example)
     Say "Settings written to $conf" "Green"
     if (-not $hasNvidia) { Say "No NVIDIA card found: using the small model on the CPU. Edit model= for more accuracy." "Yellow" }
 } else {
     Say "Kept your existing settings ($conf)."
 }
 
+# ---------------------------------------------------------------- privacy clean-up
+
+# Only offered once the keys live in the new file, so nothing is lost.
+if (Test-Path $providers) {
+    $oldKeyFiles = @(@((Join-Path $opts "sub_fastwhisper.conf"), (Join-Path $opts "translate-providers.conf")) | Where-Object { Test-Path $_ })
+}
+if ($oldKeyFiles.Count -gt 0) {
+    Say ""
+    Say "Your old settings files still hold your API keys in plain text:" "Yellow"
+    $oldKeyFiles | ForEach-Object { Say "  $_" }
+    if (Yes "Delete them? lingua-subs no longer uses them") {
+        $oldKeyFiles | ForEach-Object { Remove-Item $_ -Force }
+        foreach ($name in "translate-exhausted.txt", "hotkeys-last-language.txt", "ytdlp-updated.txt") {
+            $path = Join-Path $opts $name
+            if (Test-Path $path) { Remove-Item $path -Force }
+        }
+        Say "Deleted." "Green"
+    }
+}
+
+# A debug log records everything mpv does, including file names, and with
+# older scripts the API keys they passed to curl.
+$mpvConf = Join-Path $ConfigDir "mpv.conf"
+if (Test-Path $mpvConf) {
+    $logLine = Get-Content $mpvConf | Where-Object { $_ -match '^\s*log-file\s*=' } | Select-Object -First 1
+    if ($logLine) {
+        $logPath = ($logLine -replace '^\s*log-file\s*=\s*', '').Trim().Trim('"')
+        Say ""
+        Say "mpv is writing a full debug log to $logPath" "Yellow"
+        Say "It lists everything you watch and may contain API keys from older scripts."
+        if (Yes "Switch the log off and delete it?") {
+            $kept = Get-Content $mpvConf | Where-Object { $_ -notmatch '^\s*log-file\s*=' }
+            [IO.File]::WriteAllLines($mpvConf, [string[]]@($kept))
+            if (Test-Path $logPath) { Remove-Item $logPath -Force -ErrorAction SilentlyContinue }
+            Say "Log switched off." "Green"
+        }
+    }
+}
+
 Say ""
 Say "Done. Restart mpv, open a video and press Alt+G." "Cyan"
-Say "For the dyslexia mode, install the free OpenDyslexic font from https://opendyslexic.org"

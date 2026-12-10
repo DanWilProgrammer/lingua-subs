@@ -1,101 +1,78 @@
 # lingua-subs
 
-AI subtitles for [mpv](https://mpv.io) and [mpv.net](https://github.com/mpvnet-player/mpv.net), built for people learning languages.
+[![checks](https://github.com/DanWilProgrammer/lingua-subs/actions/workflows/checks.yml/badge.svg)](https://github.com/DanWilProgrammer/lingua-subs/actions/workflows/checks.yml)
 
-Press **Alt+G** on any video, local or streamed, and pick a language. The video is transcribed on your own computer, translated by the AI service you choose, and shown with both languages together: the translation on top, the original underneath, and a colour and name for every speaker.
+**AI subtitles for mpv, made for learning languages.**
 
-## What it does
+Open any video, press **Alt+G** and pick a language. lingua-subs writes subtitles on your own computer, has an AI translate them, and shows both languages together: the translation on top, the original underneath. Every speaker gets a colour and, when the video makes it clear, a name.
 
-- **Transcribes anything** with [Faster-Whisper-XXL](https://github.com/Purfview/whisper-standalone-win). The first lines show up within seconds while the rest is still being worked on.
-- **Translates into 120 languages**, most popular first, and anything else you add yourself. The menu is searchable: just start typing.
-- **Line-by-line bilingual subtitles.** Every translated line matches the original line under it, so you can compare them. The original gets proper punctuation along the way.
-- **Speakers.** Each voice gets a colour. One AI request reads the transcript and works out names ("Garnt", "Host", "Guest 2").
-- **Free to run.** Add several AI services; they are tried in order, and one that runs out of free quota is skipped until it resets. Paid and fully local models work too.
-- **Remembers its work.** Transcripts and translations are kept for a few days and come back by themselves when you reopen a video. Interrupted translations continue where they stopped.
-- **Study keys.** Pause after every line, replay the current line, jump line by line, change speed.
+It works with [mpv](https://mpv.io) on Windows, Linux and macOS, and with [mpv.net](https://github.com/mpvnet-player/mpv.net) on Windows. Local files and streams (YouTube and anything else yt-dlp can open) both work.
 
-## Install (Windows)
+## Install
 
-1. Download this repository (Code > Download ZIP) and unpack it.
-2. Right-click `install.ps1` > Run with PowerShell, or in a terminal:
+**Windows:** download this repository (Code ▸ Download ZIP) and unzip it. Then open PowerShell in that folder and run:
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File install.ps1
-   ```
-
-The installer finds mpv or mpv.net, copies the script, offers to download Faster-Whisper-XXL, and walks you through adding translation services. For each service it lists the models your key can use, lets you pick, and tests them. Run it again any time to update or to add a service.
-
-[uosc](https://github.com/tomasklaen/uosc) is recommended for the menu. Without it, mpv 0.38 or newer falls back to its built-in list.
-
-### By hand (any system)
-
-Copy the `lingua-subs` folder into mpv's `scripts` folder, copy `lingua_subs.conf.example` to `script-opts/lingua_subs.conf`, and set `whisper_path`. For translation, create `script-opts/lingua_subs_providers.conf`:
-
-```
-# name | base address | api key | models, best first
-gemini | https://generativelanguage.googleapis.com/v1beta/openai | YOUR_KEY | model-one, model-two
-ollama | http://localhost:11434/v1 |  | llama3.3
+```powershell
+powershell -ExecutionPolicy Bypass -File install\install.ps1
 ```
 
-Any service with an OpenAI-style `/chat/completions` address works. `curl` and, for streams, `yt-dlp` must be installed. Linux and macOS are untested so far; reports are welcome.
+**Linux and macOS:** run this in a terminal:
 
-## Keys
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/DanWilProgrammer/lingua-subs/main/install/install.sh)"
+```
 
-| Key | Does |
+Or, from a downloaded copy, run `bash install/install.sh`.
+
+The installer does the following:
+
+- It finds mpv.
+- It installs the program that writes the subtitles.
+- It walks you through adding a translation service. Free ones are on the list.
+
+Run it again any time to update. [docs/install.md](docs/install.md) has the details for each system and how to install by hand.
+
+## Use it
+
+Press **Alt+G** while a video is open and pick a language. The first lines appear within seconds and the rest follow while you watch. Pick *Original language only* to get subtitles without a translation.
+
+| Key | What it does |
 | --- | --- |
-| Alt+G | Menu: languages, settings, speakers, status |
+| Alt+G | The menu: languages, speakers, this video, settings |
+| Alt+T | Hide the translation to test yourself, and show it again |
 | Alt+N | Show or hide speaker names |
 | Ctrl+Alt+N | Ask the AI for the names again |
-| Alt+I | Status: which model is in use, which are used up |
-| Alt+P | Pause after every subtitle |
+| Alt+A | Answer what was just said, typed or spoken, and get it marked |
+| Alt+W | Look up a word in the current line (once switched on) |
+| Alt+P | Pause after every line |
 | Alt+R | Replay the current line |
 | Ctrl+Left / Ctrl+Right | Previous / next line |
 | + / - | Faster / slower |
+| Alt+M | Show only important messages, or all of them |
+| Alt+I | Status: which AI model is in use and what is left today |
 
-Every key can be changed or switched off in `lingua_subs.conf`.
+Everything else is one menu away, and nothing needs setting up first:
 
-## Accessibility
+- **Accessibility** sits in the main menu: colour blindness, dyslexia, high contrast, large text and extra reading time.
+- **Settings** groups the look, word lookup and flashcards, messages and how long subtitles are kept.
+- **Help** lists the keys and has **Check my setup**, which finds anything missing or broken.
 
-Menu > Settings & accessibility > Accessibility. The modes can be combined and are remembered.
+You can change or switch off any key in `lingua_subs.conf`.
 
-- **Colour-blind friendly**: the Okabe-Ito palette, and speakers are always labelled with a name or number so colour is never the only cue.
-- **Dyslexia friendly**: open letter shapes (install the free [OpenDyslexic](https://opendyslexic.org) font, or set `dyslexia_font`), wider letter spacing, shorter lines, no italics, a calm box behind the text.
-- **High contrast**: bold, bright text on a solid black box.
-- **Large text**: everything 35% bigger. Text size can also be stepped up and down freely.
-- **Extra reading time**: short lines stay up for at least two seconds.
+## Learn more
 
-## Make it yours
-
-Everything about the look is a setting: font, size, colours, outline, box, position, margins, which language goes on top, how names are shown. See `lingua_subs.conf.example` for the full list.
-
-A **theme** is a small text file with only those look settings. Five are included (`cinema`, `study`, `pastel`, `top`, `minimal`). Pick one under Settings > Theme.
-
-To share your setup: Settings > **Save this look as a theme**. That writes a file to `script-opts/lingua-subs-themes/`. Send it to someone, they drop it in the same folder, and it appears in their menu. Theme files cannot contain keys or anything but the look.
-
-## When the wrong person gets the line
-
-Telling voices apart is the least reliable step, mostly when people talk over each other. Under Menu > Speakers:
-
-- **The line on screen was said by...** fixes a single line with two clicks. No AI involved.
-- **Let the AI review who said what** rereads the whole conversation and corrects lines that are very likely pinned on the wrong person (one request). It leaves things alone when unsure.
-- **Detect voices again** redoes the transcript with the number of speakers you give it, which helps a lot when the count was guessed wrong.
-- **Rename a speaker** if the AI's name is off.
-
-For hard audio, `diarize_model=reverb_v2` is slower but often better (personal, non-commercial use only).
-
-## Privacy
-
-Audio never leaves your computer: transcription and speaker detection run locally. The transcript text is sent to the translation service you configured. Use a local model (Ollama, LM Studio) to keep that on your machine too. Keys are stored in plain text in `lingua_subs_providers.conf`; do not share that file.
-
-## Tests
-
-```
-pip install lupa
-python3 tests/run.py
-```
-
-This runs the plugin inside a fake mpv and checks the whole flow.
+- [Installing](docs/install.md): per system, by hand, updating and removing
+- [Translation services](docs/services.md): free, paid and fully local, and how keys are kept
+- [Speakers](docs/speakers.md): colours, names, and fixing lines given to the wrong person
+- [Studying](docs/studying.md): test yourself, answer what was said and get marked, word lookup, Anki and other flashcard apps
+- [Looks and accessibility](docs/looks.md): themes you can share, and modes for colour blindness, dyslexia, low vision and slower reading
+- [Privacy](docs/privacy.md): what stays on your computer and what does not
+- [Troubleshooting](docs/troubleshooting.md): what fixes itself, and what to do about the rest
+- [Every setting](lingua_subs.conf.example), each one explained
+- [Working on lingua-subs](CONTRIBUTING.md)
 
 ## Credits
 
-Started as a fork of [mpv-sub-fastwhisper](https://github.com/dyphire/mpv-sub-fastwhisper) by dyphire. Transcription by [Faster-Whisper-XXL](https://github.com/Purfview/whisper-standalone-win). MIT licensed.
+lingua-subs started as a fork of [mpv-sub-fastwhisper](https://github.com/dyphire/mpv-sub-fastwhisper) by dyphire. Transcription is done by [Faster-Whisper-XXL](https://github.com/Purfview/whisper-standalone-win) or [whisper-ctranslate2](https://github.com/Softcatala/whisper-ctranslate2). The menu is best with [uosc](https://github.com/tomasklaen/uosc).
+
+MIT licensed. See [LICENSE](LICENSE).
