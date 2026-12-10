@@ -143,6 +143,37 @@ def test_box_follows_accessibility():
     check("B goes back to the list of words", p.panel() == "" and p.menus[-1][1]["title"].startswith("xalpha x0"))
 
 
+def test_menus_hold_still():
+    print("menus and the box: clicks are not taken for window drags")
+    p = watched_video()
+    check("window dragging starts on", p.prop("window-dragging") == "yes")
+    p.set_prop("user-data/uosc/menu/type", "lingua-subs")
+    check("off while a uosc menu is open", p.prop("window-dragging") == "no")
+    p.set_prop("user-data/uosc/menu/type", None)
+    check("back on when it closes", p.prop("window-dragging") == "yes")
+
+    p.set_prop("user-data/uosc/menu/type", "lingua-subs")
+    p.action("doctor")
+    p.set_prop("user-data/uosc/menu/type", None)
+    check("stays off while the box is still open", p.panel() != "" and p.prop("window-dragging") == "no")
+    p.press("ENTER")
+    check("on again once both are gone", p.panel() == "" and p.prop("window-dragging") == "yes")
+
+    p.set_prop("window-dragging", "no")
+    p.set_prop("user-data/uosc/menu/type", "playlist")
+    p.set_prop("user-data/uosc/menu/type", None)
+    check("someone who turned it off keeps it off", p.prop("window-dragging") == "no")
+
+    p.set_prop("window-dragging", "yes")
+    p.set_prop("user-data/uosc/menu/type", "lingua-subs")
+    p.set_prop("window-dragging", "yes")      # changed by hand while the menu was open
+    p.set_prop("user-data/uosc/menu/type", None)
+    check("a change made while the menu was open is left alone", p.prop("window-dragging") == "yes")
+    p.set_prop("user-data/uosc/menu/type", "lingua-subs")
+    p.lua('fire("shutdown")')
+    check("put back when mpv closes", p.prop("window-dragging") == "yes")
+
+
 def test_cards_follow_accessibility():
     print("flashcards: design follows the accessibility modes")
     p = watched_video()

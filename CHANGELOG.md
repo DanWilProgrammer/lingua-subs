@@ -6,7 +6,7 @@ First release.
 
 - Works with mpv on Windows, Linux (Arch, Debian, Ubuntu, Fedora...) and macOS, and with mpv.net on Windows.
 - Subtitles for any video, local or streamed, with Faster-Whisper-XXL or whisper-ctranslate2. The first lines appear while the rest is still being transcribed.
-- Translation into 120 languages with any OpenAI-compatible service, free, paid or local. Models are tried in order and skipped for the day when their free quota runs out. Latin, Ancient Greek and 20 more ancient languages when switched on.
+- Translation into 120 languages with any OpenAI-compatible service, free, paid or local. Models are tried in order and skipped until their free quota comes back; when all have run out, translation carries on by itself once the first is back. Overloaded models get a rest instead of being dropped, and a service that says how long to wait is waited for exactly that long. Latin, Ancient Greek and 20 more ancient languages when switched on.
 - Bilingual, line-by-line subtitles with punctuation-corrected originals.
 - Speaker colours and names. A name is only shown when the transcript proves it, names are remembered per channel, and lines given to the wrong person can be fixed in two clicks.
 - Accessibility modes: colour-blind friendly, dyslexia friendly, high contrast, large text, extra reading time.
@@ -16,7 +16,7 @@ First release.
 - Flashcards for Anki or any app that imports a tab-separated file. Anki gets a deck per video and per language pair, a card design like a printed dictionary entry that follows the accessibility modes, optional sound (a computer voice or the line from the video), and a short guide to connect it; cards wait while Anki is closed.
 - Test yourself by hiding the translation, a searchable transcript to jump to any line, and pause or replay line by line.
 - Subtitles kept for as long as you choose in the menu, from a day to for good; export to .srt and .ass; delete a video's subtitles, or all of them, at any time.
-- A short main menu with Accessibility one step away, settings in groups, and tips that each show once.
+- A short main menu with Accessibility one step away, settings in groups, and tips that each show once. In mpv.net, menus scroll only when you hold the button and drag, instead of following the pointer.
 - Messages in mpv's own corner or wherever you like, and a key to show only the important ones.
 - Keeps working when things around it change: an error in one feature never stops the rest, programs that changed their options or need updating are retried, withdrawn AI models are replaced, and Check my setup finds what is missing, also by itself after updates.
 - API keys kept in Windows DPAPI, the macOS Keychain or the Linux keyring, and never on a command line; nothing secret ends up in mpv's log. Nothing is sent anywhere you did not set up; optional local-only mode and a daily request limit for paid keys.

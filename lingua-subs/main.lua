@@ -153,6 +153,7 @@ mp.add_hook("on_unload", 50, function()
 end)
 
 mp.register_event("shutdown", function()
+    S.platform.release_window()
     S.forget_audio()
     S.clean_cache()
 end)

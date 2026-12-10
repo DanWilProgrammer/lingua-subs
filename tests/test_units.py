@@ -84,6 +84,35 @@ def test_api_helpers():
     check("base64 for unlocked keys", lua(p, A + "return api.from_base64('aGVsbG8gd29ybGQ=')") == "hello world")
     check("withdrawn: an unrelated 404 is not a withdrawn model", not lua(p, A + "return api.withdrawn('404 page not found')"))
 
+    # refusals as the services word them
+    import json as _json
+    now = 1_800_000_000
+    replies = {
+        "Gemini, too many this minute": ('{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and '
+            'billing details. Please retry in 41.6s.","status":"RESOURCE_EXHAUSTED","details":[{"violations":[{"quotaId":'
+            '"GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}]},{"retryDelay":"41s"}]}}', "busy", 41.6),
+        "Gemini, used up for the day": ('{"error":{"code":429,"message":"You exceeded your current quota. Please retry in 20s.",'
+            '"status":"RESOURCE_EXHAUSTED","details":[{"violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}',
+            "quota", 20),
+        "Gemini, overloaded": ('{"error":{"code":503,"message":"The model is overloaded. Please try again later.","status":"UNAVAILABLE"}}',
+            "down", None),
+        "Groq, tokens this minute": ('{"error":{"message":"Rate limit reached for model `m` on tokens per minute (TPM): Limit 12000. '
+            'Please try again in 7.5s.","code":"rate_limit_exceeded"}}', "busy", 7.5),
+        "Groq, tokens today": ('{"error":{"message":"Rate limit reached for model `m` on tokens per day (TPD): Limit 100000. '
+            'Please try again in 7m12.5s.","code":"rate_limit_exceeded"}}', "quota", 432.5),
+        "OpenRouter, free models today": ('{"error":{"message":"Rate limit exceeded: free-models-per-day.","code":429,"metadata":'
+            '{"headers":{"X-RateLimit-Reset":"' + str((now + 3600) * 1000) + '"}}}}', "quota", 3600),
+        "OpenAI, no credit left": ('{"error":{"message":"You exceeded your current quota, please check your plan and billing details.",'
+            '"type":"insufficient_quota","code":"insufficient_quota"}}', "broken", None),
+        "a wrong key": ('{"error":{"code":401,"message":"Invalid API key"}}', "broken", None),
+        "a withdrawn model": ('{"error":{"code":404,"message":"models/gemini-1.0-pro is not found for API version v1beta"}}', "gone", None),
+    }
+    for name, (body, kind, wait) in replies.items():
+        got = lua(p, A + f"return api.judge({_json.dumps(body)}, {now})")
+        got_kind, got_wait = got if isinstance(got, tuple) else (got, None)
+        ok = got_kind == kind and (wait is None and got_wait is None or got_wait is not None and abs(got_wait - wait) < 0.01)
+        check(f"refusal read right: {name}", ok, (got_kind, got_wait))
+
 
 def test_storage_and_platform():
     print("units: storage.lua and platform.lua")

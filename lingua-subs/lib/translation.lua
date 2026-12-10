@@ -102,11 +102,10 @@ local function translate_batch(j, batch)
         S.display(j.key, j.lang, not j.shown)
         j.shown = true
         if not service_ok then
-            j.stalled = true
-            S.say("Translation paused: " .. (j.why or "no model available")
-                .. ".\nPick the language again later to continue where it stopped.", 8)
+            if not j.stalled then S.pause_translation(j) end
             return
         end
+        j.said = nil
         S.pump(j)
     end
 
@@ -115,8 +114,8 @@ local function translate_batch(j, batch)
         for _, c in ipairs(list) do
             lines[#lines + 1] = c.start .. " --> " .. c.stop .. " | " .. (c.speaker and ("[" .. c.speaker .. "]: ") or "") .. c.text
         end
-        api.chat(prompt(j.key, j.lang), table.concat(lines, "\n"), function(reply, why)
-            if not reply then j.why = why; finish(false); return end
+        api.chat(prompt(j.key, j.lang), table.concat(lines, "\n"), function(reply, why, at)
+            if not reply then j.why, j.retry_at = why, at; finish(false); return end
             local by_id = {}
             for line in reply:gmatch("[^\r\n]+") do
                 local a, b, body = line:match("(%d+:%d+:%d+[%.,]%d+)%s*%-%->%s*(%d+:%d+:%d+[%.,]%d+)%s*|?%s*(.*)$")
@@ -147,6 +146,32 @@ local function translate_batch(j, batch)
         end)
     end
     ask(batch, 1)
+end
+
+-- No model can answer. When one is due back (a quota that resets, an
+-- overloaded service, the connection), carry on by itself then, as long
+-- as the same video and language are still on; otherwise wait for the
+-- language to be picked again. The same reason is only said once.
+function S.pause_translation(j)
+    j.stalled = true
+    local why, at = j.why or "no model available", j.retry_at
+    if at then
+        -- the time is said once, below
+        why = why:gsub(" %- the first is back at %d+:%d+$", ""):gsub(" %- trying again at %d+:%d+$", "")
+        if why ~= j.said then
+            S.say("Translation paused: " .. why .. ".\nIt carries on by itself at " .. os.date("%H:%M", at)
+                .. " if this video is still open.", 8)
+        end
+        mp.add_timeout(math.max(5, at - os.time() + 5), function()
+            if S.job ~= j or not j.stalled or S.video_key() ~= j.key then return end
+            j.stalled, j.why, j.retry_at = false, nil, nil
+            msg.info("Translation to " .. j.lang .. " carries on")
+            S.pump(j)
+        end)
+    else
+        S.say("Translation paused: " .. why .. ".\nPick the language again to continue where it stopped.", 8)
+    end
+    j.said = why
 end
 
 -- Send out whatever still needs translating, starting with the part of

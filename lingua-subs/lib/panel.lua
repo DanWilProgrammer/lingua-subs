@@ -382,6 +382,7 @@ function S.panel(new_view)
     if not view and new_view.input then typed, cursor = {}, 0 end
     view = new_view
     if fresh then bind_keys() end
+    P.hold_window("box", true)
     draw()
 end
 
@@ -390,6 +391,7 @@ function S.panel_close()
     view = nil
     unbind()
     overlay:remove()
+    P.hold_window("box", false)
     if was and was.closed then was.closed() end
 end
 

@@ -206,7 +206,15 @@ class Player:
         if mode == "daily":
             return self.answer(cb, stdout='{"error":{"code":429,"message":"quota exceeded per day"}}')
         if mode == "error":
-            return self.answer(cb, stdout='{"error":{"message":"internal error"}}')
+            return self.answer(cb, stdout='{"error":{"code":400,"message":"Invalid request"}}')
+        if mode == "overloaded":
+            return self.answer(cb, stdout='{"error":{"code":503,"message":"The model is overloaded. Please try again later.",'
+                                          '"status":"UNAVAILABLE"}}')
+        if mode == "minute":
+            # once, the way Gemini says "not so fast"; fine after that
+            self.fail_models.pop(model)
+            return self.answer(cb, stdout='{"error":{"code":429,"message":"You exceeded your current quota. Please retry in 3.2s.",'
+                                          '"status":"RESOURCE_EXHAUSTED"}}')
         if mode == "gone":
             return self.answer(cb, stdout='{"error":{"code":404,"message":"models/' + model + ' is not found for API version v1beta"}}')
         if kind == "lookup":
@@ -410,6 +418,20 @@ class Player:
 
     def paused(self):
         return self.L.globals().paused
+
+    def later(self, seconds):
+        """Move the clock on: the wall clock the plugin reads and mpv's timers."""
+        self.lua(f"time_shift = time_shift + {seconds}")
+        self.run(seconds)
+
+    def prop(self, name):
+        return self.L.globals().props[name]
+
+    def set_prop(self, name, value):
+        """Change a property the way mpv or another script would, telling
+        whoever watches it."""
+        self.L.globals().set_prop(name, value)
+        self.run(1)
 
     def emit(self, i, text):
         t = lambda s: "%02d:%02d.000" % (s // 60, s % 60)

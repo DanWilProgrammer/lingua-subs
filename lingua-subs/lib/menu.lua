@@ -56,6 +56,13 @@ local function for_uosc(node, parent)
     return out
 end
 
+-- uosc says which menu is open here (any menu, its own too), and clears
+-- it when the menu closes. See P.hold_window for why that matters.
+-- "native", because as a string mpv hands over JSON: "null" when closed.
+mp.observe_property("user-data/uosc/menu/type", "native", function(_, kind)
+    P.hold_window("menu", type(kind) == "string" and kind ~= "")
+end)
+
 -- without uosc: mpv's built-in list
 local function select_from(node)
     local titles = {}
@@ -494,7 +501,8 @@ end
 actions.status = function()
     local lines = {}
     for _, m in ipairs(api.status()) do
-        if m.back then lines[#lines + 1] = "   x " .. m.id .. "  (back at " .. os.date("%H:%M", m.back) .. ")"
+        if m.back then lines[#lines + 1] = "   x " .. m.id .. "  (free quota used, back at " .. os.date("%H:%M", m.back) .. ")"
+        elseif m.resting then lines[#lines + 1] = "   x " .. m.id .. "  (overloaded, tried again at " .. os.date("%H:%M", m.resting) .. ")"
         elseif m.failed then lines[#lines + 1] = "   x " .. m.id .. "  (failed, tried again after a restart)"
         else lines[#lines + 1] = (m.active and "  > " or "     ") .. m.id end
     end

@@ -20,6 +20,8 @@ Run the installer and choose services from the list. It asks for a key, shows th
 
 Add a few. They are tried in the order you add them, and the models of each service from left to right. When a free model runs out for the day it is skipped until its quota comes back, so a few free services together can carry a lot of watching. **Alt+I** shows which model is in use and which have run out.
 
+When every model has run out, translation pauses and carries on by itself when the first one is back, as long as the video is still open. Gemini's free quota comes back at midnight Pacific time, which is 09:00 in central Europe. It counts per Google project, so a second key from the same project does not add to it; another service does. Other services count by the day in UTC or over a rolling day, and when they say how long to wait, lingua-subs waits exactly that long. A model that is only overloaded is tried again after ten minutes, and the next one takes over meanwhile.
+
 ## The services file
 
 Everything the installer does ends up in `script-opts/lingua_subs_providers.conf`, one service per line:

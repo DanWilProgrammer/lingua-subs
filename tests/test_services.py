@@ -1,7 +1,7 @@
 """Translation services, keys and other operating systems."""
 import base64, os
 
-from fake_mpv import Player, check, fresh_home
+from fake_mpv import VIDEO, Player, check, fresh_home
 from sample_video import final_cues
 
 
@@ -32,7 +32,57 @@ def test_reasons_and_limit():
     s2.fail_models = {"model-a": "daily", "model-b": "daily", "llama": "daily"}
     s2.action("start", "none")
     s2.finish_whisper(final_cues(5))
-    check("all quotas used: says when they come back", any("free quota for today - back at" in o for o in s2.osd()), s2.osd()[-2:])
+    check("all quotas used: says when they come back", any("free quota - the first is back at" in o for o in s2.osd()), s2.osd()[-2:])
+
+
+def test_waiting_for_models():
+    print("translation waits for models to come back, and carries on by itself")
+    p = Player(fresh_home())
+    p.action("start", "none")
+    p.finish_whisper(final_cues(200))
+    p.fail_models = {"model-a": "daily", "model-b": "daily", "llama": "daily"}
+    p.action("start", "Spanish")
+    paused = [o for o in p.osd() if "Translation paused" in o]
+    check("all quotas used: paused, and says it carries on by itself",
+          len(paused) == 1 and "carries on by itself at" in paused[0] and "free quota" in paused[0], paused)
+    p.fail_models = {}
+    p.later(86400 + 600)
+    check("once the quota is back it carries on, without picking the language again",
+          os.path.exists(os.path.join(p.cache, VIDEO + ".Spanish.done")) and len(p.lines("Spanish")) == 200, p.osd()[-3:])
+
+    q = Player(fresh_home())
+    q.action("start", "none")
+    q.finish_whisper(final_cues(200))
+    q.fail_models = {"model-a": "network", "model-b": "network", "llama": "network"}
+    q.action("start", "Spanish")
+    q.later(70)
+    paused = [o for o in q.osd() if "Translation paused" in o]
+    check("offline: tries again every minute, and says so only once", len(paused) == 1 and "are you online?" in paused[0], paused)
+    q.fail_models = {}
+    q.later(70)
+    check("back online: carries on", os.path.exists(os.path.join(q.cache, VIDEO + ".Spanish.done")), q.osd()[-3:])
+
+    r = Player(fresh_home())
+    r.action("start", "none")
+    r.finish_whisper(final_cues(200))
+    r.fail_models = {"model-a": "overloaded"}
+    r.action("start", "Spanish")
+    asked = [x[0] for x in r.requests if x[1] == "translate"]
+    first_b = asked.index("model-b") if "model-b" in asked else len(asked)
+    check("an overloaded model is asked twice more, then left to rest while the next one works",
+          asked[:3] == ["model-a"] * 3 and "model-a" not in asked[first_b:]
+          and os.path.exists(os.path.join(r.cache, VIDEO + ".Spanish.done")), asked)
+    r.action("status")
+    check("the status screen says it is resting, not out of quota", any("model-a@first  (overloaded" in o for o in r.osd()), r.osd()[-1:])
+
+    m = Player(fresh_home())
+    m.action("start", "none")
+    m.finish_whisper(final_cues(50))
+    m.fail_models = {"model-a": "minute"}
+    m.action("start", "Spanish")
+    asked = [x[0] for x in m.requests if x[1] == "translate"]
+    check("too many this minute: waits as long as the service says, then the same model again",
+          asked[:2] == ["model-a", "model-a"] and any("retrying in 3s" in o for o in m.osd()), (asked, m.osd()[-3:]))
 
 
 def test_encrypted_keys():

@@ -145,6 +145,7 @@ def test_in_real_mpv():
         time.sleep(0.3)
         ipc(sock, "keypress", "Alt+a")
         time.sleep(0.5)
+        drag_in_box = ipc(sock, "get_property", "window-dragging")["data"]
         for key in ["h", "o", "l", "a", "SPACE", "x", "BS", "a", "m", "i", "g", "o"]:
             ipc(sock, "keypress", key)
         time.sleep(0.3)
@@ -158,11 +159,14 @@ def test_in_real_mpv():
         ipc(sock, "keypress", "ENTER")
 
         # every menu, as uosc gets it
+        drag_in_menu, drag_after = [], []
         for _ in range(2):
             ipc(sock, "keypress", "Alt+g")
             time.sleep(1)
+            drag_in_menu.append(ipc(sock, "get_property", "window-dragging")["data"])
             ipc(sock, "keypress", "ESC")
-            time.sleep(0.3)
+            time.sleep(0.5)
+            drag_after.append(ipc(sock, "get_property", "window-dragging")["data"])
         ipc(sock, "script-message", "lingua-subs", "keys")
         time.sleep(0.5)
 
@@ -197,4 +201,7 @@ def test_in_real_mpv():
     if uosc:
         uosc_errors = [l for l in text.splitlines() if "[uosc]" in l and ("Lua error" in l or "stack traceback" in l)]
         check("uosc opens every lingua-subs menu without an error", not uosc_errors and "[uosc]" in text, uosc_errors[:3])
+        check("window dragging is off while the menu is open, and back after",
+              drag_in_menu == [False, False] and drag_after == [True, True], (drag_in_menu, drag_after))
+    check("window dragging is off while the answer box is open", drag_in_box is False, drag_in_box)
     check("no key in mpv's log", "e2e-secret" not in text and "hf_e2etoken" not in text)

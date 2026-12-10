@@ -141,3 +141,29 @@ function P.ffmpeg(configured, whisper)
     end
     return P.find({ "ffmpeg" }, extra) or "ffmpeg"
 end
+
+-- mpv.net moves the window when the mouse moves with the left button
+-- down anywhere near the middle of it, even by a pixel during a click.
+-- Windows then keeps the button's release for itself, so a menu never
+-- hears it, thinks the button is still held, and scrolls along with the
+-- pointer. While a menu or the box is open, window dragging is off; it
+-- goes back to what it was once nothing needs it any more.
+local holding, switched_off = {}, false
+
+function P.hold_window(reason, on)
+    holding[reason] = on and true or nil
+    if next(holding) then
+        if not switched_off and mp.get_property("window-dragging") == "yes" then
+            switched_off = mp.set_property("window-dragging", "no") and true or false
+        end
+    elseif switched_off then
+        switched_off = false
+        -- only if nobody changed it in the meantime
+        if mp.get_property("window-dragging") == "no" then mp.set_property("window-dragging", "yes") end
+    end
+end
+
+function P.release_window()
+    for reason in pairs(holding) do holding[reason] = nil end
+    P.hold_window("", false)
+end

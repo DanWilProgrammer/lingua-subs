@@ -32,7 +32,7 @@ Five modules stand on their own and are used with `require`: `api.lua`, `srt.lua
 | --- | --- |
 | `guard.lua` | Loaded first. Wraps everything handed to mpv so one error never stops the script; see *Staying up* below. |
 | `settings.lua` | Every setting and its default. Read once at start into `S.o`. |
-| `platform.lua` | Everything that differs between Windows, macOS and Linux: folders, finding programs, opening a file manager. No other module checks the operating system. |
+| `platform.lua` | Everything that differs between Windows, macOS and Linux: folders, finding programs, opening a file manager. Also turns window dragging off while a menu or the box is open, because mpv.net takes clicks for drags. No other module checks the operating system. |
 | `storage.lua` | Where files live (`S.paths`), the per-video cache files, remembered choices (`S.state`), and cleaning the cache. |
 | `messages.lua` | Messages on screen: where, how big, and quiet mode. |
 | `looks.lua` | Themes and the look in use, built in layers. |

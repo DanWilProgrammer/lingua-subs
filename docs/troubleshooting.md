@@ -23,6 +23,7 @@ Some problems lingua-subs handles on its own, so nothing should break the next t
 - **A withdrawn AI model** is replaced by its newest relative from the same service, see [services.md](services.md).
 - **A lingua-subs card type in Anki from an older version** gets its missing fields and the current design.
 - **mpv failing to write its settings files** is covered by lingua-subs' own writer.
+- **mpv.net taking a click in a menu for a window drag.** While a menu or the box is open, window dragging is switched off, then put back as it was.
 
 ## Messages and what to do
 
@@ -32,8 +33,11 @@ The transcription program was not found. Run the installer again, or set `whispe
 **"No translation service is set up yet"**
 Run the installer again and add a service, or write `lingua_subs_providers.conf` by hand. See [services.md](services.md). Subtitles in the original language work without one.
 
-**"Translation paused: every model has used its free quota for today"**
-Free quotas come back the next day, and the message says when. Pick the language again later and it continues where it stopped. You can also add another service. Alt+I shows what is left.
+**"Translation paused: every model has used its free quota"**
+The message says when the first one comes back; Gemini's comes back at 09:00 in central Europe. Translation carries on by itself then if the video is still open, or pick the language again later and it continues where it stopped. To keep going now, add another free service by running the installer again. Alt+I shows each model and when it is back.
+
+**"Translation paused: no model can answer right now"**
+Some models are out of quota and others are overloaded or failing. It tries again by itself at the time shown. Alt+I says which model is which.
 
 **"Translation service busy - retrying"**
 A free service is rate-limiting you. lingua-subs waits and retries by itself. If it happens a lot, lower `api_rate`.
@@ -43,6 +47,9 @@ Install [uosc](https://github.com/tomasklaen/uosc), or update mpv. The Linux and
 
 **Nothing happens when I press Alt+G**
 Another script may use the same key. Change `key_menu` in `lingua_subs.conf`, or look in the console for `[lingua_subs]` lines. With Caps Lock on, the keys still work.
+
+**The menu scrolls along with the mouse without a click** (mpv.net)
+mpv.net moves the window when the mouse moves even a pixel while the button is down. Windows then keeps the release, so the menu thinks the button is still held. lingua-subs switches window dragging off while a menu is open, so menus only scroll while you hold the button and drag, or with the wheel. If it still happens, update mpv.net, or add `window-dragging=no` to `mpv.conf`; a click anywhere in the menu also lets go of it.
 
 **Speaker names are wrong, or everyone is "Speaker 1, 2..."**
 See [speakers.md](speakers.md). Names are only used when the conversation proves them, and you can rename anyone in two clicks.

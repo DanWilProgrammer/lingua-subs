@@ -6,6 +6,10 @@ osd, messages, bindings, events, hooks, timers, tracks = {}, {}, {}, {}, {}, {},
 keys, binding_flags, panels, paused = {}, {}, {}, false
 clock, next_id, sid, time_pos = 0, 1, nil, 0
 local function split_path(p) local d, f = p:match("^(.*[/\\])([^/\\]*)$"); if not d then return "", p end; return d, f end
+-- the wall clock, which tests can move on (see Player.later)
+local real_time = os.time
+time_shift = 0
+os.time = function(t) if t then return real_time(t) end; return real_time() + time_shift end
 package.preload["mp"] = function() return mp end
 package.preload["mp.msg"] = function() local n = function() end; return { info = n, warn = function(s) warnings = (warnings or "") .. s .. "\n" end, error = n, verbose = n, debug = n } end
 package.preload["mp.utils"] = function() return {
@@ -23,7 +27,14 @@ package.preload["mp.options"] = function() return { read_options = function(o, i
     f:close() end } end
 package.preload["mp.input"] = function() return { select = function() end, get = function() end, terminate = function() end } end
 props = { path = VIDEO_PATH, ["media-title"] = "Three friends argue about names", ["filename/no-ext"] = (VIDEO_PATH:match("([^/\\]+)%.[^.]+$")),
-    ["mpv-version"] = "mpv 0.40.0-test", ["working-directory"] = CONF }
+    ["mpv-version"] = "mpv 0.40.0-test", ["working-directory"] = CONF, ["window-dragging"] = "yes" }
+-- the properties a script may change here; everything else refuses, as
+-- clipboard/text does on mpv older than 0.40
+settable, observers = { ["window-dragging"] = true }, {}
+function set_prop(name, value)
+    props[name] = value
+    for _, fn in ipairs(observers[name] or {}) do fn(name, value) end
+end
 mp = {
     get_script_name = function() return "lingua_subs" end,
     get_script_directory = function() return PLUGIN end,
@@ -45,8 +56,12 @@ mp = {
         return list
     end,
     set_property_bool = function(k, v) if k == "pause" then paused = v end end,
-    set_property = function() return nil, "property not found" end,
-    observe_property = function() end,
+    set_property = function(k, v)
+        if not settable[k] then return nil, "property not found" end
+        set_prop(k, v)
+        return true
+    end,
+    observe_property = function(name, _, fn) observers[name] = observers[name] or {}; table.insert(observers[name], fn) end,
     commandv = function(cmd, a, b, c)
         if cmd == "sub-add" then tracks[#tracks + 1] = { id = next_id, file = a, title = c }; if b == "select" then sid = next_id end; next_id = next_id + 1
         elseif cmd == "sub-remove" then for i, t in ipairs(tracks) do if t.id == a then table.remove(tracks, i); break end end; if sid == a then sid = nil end

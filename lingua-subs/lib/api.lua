@@ -16,6 +16,7 @@ local locked = nil      -- encrypted keys waiting to be unlocked
 local unlocking = false
 local dead = {}         -- id -> true, unusable for this session
 local exhausted = {}    -- id -> unix time the daily quota comes back
+local resting = {}      -- id -> unix time a model that was overloaded is tried again
 local no_temperature = {}
 local body_n = 0
 local retired = nil     -- model@service -> the model that replaces it, or "" when none was found
@@ -95,9 +96,10 @@ local function load_entries()
 end
 
 local function usable(e)
-    local back = exhausted[e.id]
-    if back and back <= os.time() then exhausted[e.id] = nil; back = nil end
-    return not back and not dead[e.id]
+    local now = os.time()
+    if exhausted[e.id] and exhausted[e.id] <= now then exhausted[e.id] = nil end
+    if resting[e.id] and resting[e.id] <= now then resting[e.id] = nil end
+    return not exhausted[e.id] and not resting[e.id] and not dead[e.id]
 end
 
 local function current()
@@ -114,31 +116,37 @@ end
 
 function M.reload() entries = nil; dead = {} end
 
--- for the status screen
-local function earliest_back()
-    local at
-    for _, ts in pairs(exhausted) do
-        if ts > os.time() and (not at or ts < at) then at = ts end
-    end
-    return at
-end
-
--- why nothing can be asked right now, in words for the screen
+-- Why nothing can be asked right now, in words for the screen, and when
+-- it is worth asking again (nil when only you can fix it).
 local function nothing_left()
     if not entries or #entries == 0 then
         return cfg.local_only and "no service on this computer is set up (local_only is on)"
             or "no translation service is set up - run the installer"
     end
-    local back = earliest_back()
-    if back then return "every model has used its free quota for today - back at " .. os.date("%H:%M", back) end
-    return "every model failed - check your keys and internet connection (Alt+I shows which)"
+    local quota, busy, failed, at = 0, 0, 0, nil
+    for _, e in ipairs(entries) do
+        local back = exhausted[e.id] or resting[e.id]
+        if back and (not at or back < at) then at = back end
+        if exhausted[e.id] then quota = quota + 1
+        elseif resting[e.id] then busy = busy + 1
+        elseif dead[e.id] then failed = failed + 1 end
+    end
+    if not at then return "every model failed - check your keys and internet connection (Alt+I shows which)" end
+    local when = os.date("%H:%M", at)
+    if busy == 0 and failed == 0 then return "every model has used its free quota - the first is back at " .. when, at end
+    local parts = {}
+    if quota > 0 then parts[#parts + 1] = quota .. " out of free quota" end
+    if busy > 0 then parts[#parts + 1] = busy .. " overloaded" end
+    if failed > 0 then parts[#parts + 1] = failed .. " failed" end
+    return "no model can answer right now (" .. table.concat(parts, ", ") .. ") - trying again at " .. when, at
 end
 
 function M.status()
     if not entries then load_entries() end
     local list, active = {}, current()
     for _, e in ipairs(entries) do
-        list[#list + 1] = { id = e.id, active = e == active, back = exhausted[e.id], failed = dead[e.id] }
+        list[#list + 1] = { id = e.id, active = e == active, back = exhausted[e.id], resting = resting[e.id],
+            failed = dead[e.id] }
     end
     return list
 end
@@ -170,19 +178,36 @@ function M.requests_today()
     return usage.count
 end
 
--- Gemini's free quota resets at midnight Pacific; assume midnight UTC elsewhere.
+-- whether a day falls in US summer time: the second Sunday of March
+-- to the first Sunday of November
+local function us_summer(year, month, day)
+    if month < 3 or month > 11 then return false end
+    if month > 3 and month < 11 then return true end
+    local first = os.date("*t", os.time({ year = year, month = month, day = 1, hour = 12 })).wday
+    local sunday = 1 + (8 - first) % 7
+    if month == 3 then return day >= sunday + 7 end
+    return day < sunday
+end
+
+-- Gemini's free quota resets at midnight Pacific time (08:00 UTC, 07:00 in
+-- US summer); assume midnight UTC elsewhere.
 local function next_reset(e)
     local now = os.time()
     local utc = os.date("!*t", now)
     local offset = os.difftime(now, os.time(utc))
-    local hour = e.url:find("googleapis", 1, true) and 8 or 0
+    local hour = 0
+    if e.url:find("googleapis", 1, true) then hour = us_summer(utc.year, utc.month, utc.day) and 7 or 8 end
     local at = os.time({ year = utc.year, month = utc.month, day = utc.day, hour = hour, min = 5, sec = 0 }) + offset
     if at <= now then at = at + 86400 end
     return at
 end
 
-local function mark_exhausted(e)
-    exhausted[e.id] = next_reset(e)
+-- told = when the service said to come back, if it did
+local function mark_exhausted(e, told)
+    local reset = next_reset(e)
+    -- Gemini's hint is about the minute, not the day, so only its reset counts
+    if told and not e.url:find("googleapis", 1, true) then reset = math.min(reset, told) end
+    exhausted[e.id] = reset
     local file = io.open(cfg.exhausted_path, "w")
     if not file then return end
     for id, ts in pairs(exhausted) do
@@ -196,6 +221,60 @@ local function has(text, ...)
         if text:find(word, 1, true) then return true end
     end
     return false
+end
+
+-- "41.6s", "7m12.5s", "1h2m3s", "250ms" -> seconds
+local function seconds_in(text)
+    local total, found = 0, false
+    for number, unit in text:gmatch("([%d%.]+)(%a+)") do
+        local n = tonumber(number)
+        local scale = ({ h = 3600, m = 60, s = 1, ms = 0.001 })[unit]
+        if n and scale then total, found = total + n * scale, true end
+    end
+    return found and total or nil
+end
+
+-- How long a service asked us to wait, when it said so in the reply.
+-- Gemini: "Please retry in 41.6s", Groq and OpenAI: "try again in 7m12s",
+-- OpenRouter: the reset time of its limit, in milliseconds.
+function M.wait_hint(text, now)
+    text = tostring(text or ""):lower()
+    local span = text:match("retry in ([%d%.hms]+)") or text:match("try again in ([%d%.hms]+)")
+        or text:match('"retrydelay"%s*:%s*"([%d%.]+s)"')
+    if span then return seconds_in(span) end
+    local reset = text:match('x%-ratelimit%-reset"%s*:%s*"?(%d+)')
+    if reset then
+        local at = tonumber(reset)
+        if #reset >= 13 then at = at / 1000 end
+        local wait = at - (now or os.time())
+        if wait > 0 and wait < 7 * 86400 then return wait end
+    end
+end
+
+-- What a refusal means, from the text a service sent back:
+--   "busy"   a short rate limit - wait and ask the same model again
+--   "quota"  the free quota is used up - skip the model until it comes back
+--   "down"   overloaded or a passing server error - try again soon
+--   "gone"   the model was withdrawn
+--   "broken" anything else (a wrong key, no credit left) - skip it until mpv restarts
+-- and how many seconds the service said to wait, if it did.
+function M.judge(text, now)
+    text = tostring(text or ""):lower()
+    local wait = M.wait_hint(text, now)
+    -- not "billing": Gemini's everyday per-minute refusal mentions it too
+    if has(text, "insufficient_quota", "insufficient credits", "insufficient balance") then
+        return "broken", wait
+    end
+    if has(text, "resource_exhausted", "429", "rate limit", "rate_limit", "ratelimit", "too many requests", "quota") then
+        if has(text, "day", "daily", "tpd", "rpd", "month") or (wait and wait > 600) then return "quota", wait end
+        return "busy", wait
+    end
+    if has(text, "overloaded", "unavailable", "internal error", "server error", "bad gateway", "gateway timeout",
+        "timed out", "try again later", "temporarily") or text:find('"code"%s*:%s*50[0234]') then
+        return "down", wait
+    end
+    if M.withdrawn(text) then return "gone", wait end
+    return "broken", wait
 end
 
 -- Body and key go to curl through files that are deleted as soon as
@@ -311,8 +390,8 @@ end
 
 -- chat(system, user, callback): callback gets the reply text, or nil
 -- and a short reason when nothing could answer.
-function M.chat(system, user, callback, tries)
-    tries = tries or 0
+function M.chat(system, user, callback, tries, downs)
+    tries, downs = tries or 0, downs or 0
     if not entries then load_entries() end
     if locked then
         unlock(function(ok)
@@ -350,8 +429,8 @@ function M.chat(system, user, callback, tries)
     end
     if not is_local(e.url) then count_request() end
 
-    local function again(delay)
-        mp.add_timeout(delay, function() M.chat(system, user, callback, tries + 1) end)
+    local function again(delay, down)
+        mp.add_timeout(delay, function() M.chat(system, user, callback, tries + 1, downs + (down and 1 or 0)) end)
     end
 
     mp.command_native_async({ name = "subprocess", args = args, capture_stdout = true, capture_stderr = true },
@@ -364,7 +443,8 @@ function M.chat(system, user, callback, tries)
                 local why = (code == 6 or code == 7) and ("no connection to " .. e.url:match("^%a+://([^/]+)") .. " - are you online?")
                     or code == 28 and (e.id .. " did not answer in time")
                     or ("curl could not send the request (error " .. tostring(code) .. ")")
-                return callback(nil, why)
+                -- worth another go in a minute, unless curl itself is the problem
+                return callback(nil, why, (code == 6 or code == 7 or code == 28) and os.time() + 60 or nil)
             end
             local reply = utils.parse_json(res.stdout or "")
             local text = reply and reply.choices and reply.choices[1] and reply.choices[1].message
@@ -375,32 +455,43 @@ function M.chat(system, user, callback, tries)
             end
 
             local raw = (res.stdout or ""):lower()
-            if tries >= 30 then return callback(nil, "the services kept refusing - try again later") end
+            if tries >= 30 then return callback(nil, "the services kept refusing - try again later", os.time() + 600) end
             if has(raw, "temperature") and not no_temperature[e.id] then
                 no_temperature[e.id] = true
                 again(0.5)
                 return
             end
-            local limited = has(raw, "resource_exhausted", "429", "rate limit", "rate_limit", "ratelimit", "too many requests")
-            local daily = has(raw, "day", "tpd", "rpd", "monthly")
-            if limited and not daily then
-                msg.info(e.id .. " is busy, retrying in 20s")
-                cfg.notify("Translation service busy - retrying in 20s", 5)
-                again(20)
+            local kind, wait = M.judge(raw)
+            if kind == "busy" then
+                wait = math.floor(math.max(2, math.min(wait or 20, 120)) + 0.5)
+                msg.info(e.id .. " is busy, retrying in " .. wait .. "s")
+                cfg.notify("Translation service busy - retrying in " .. wait .. "s", 5)
+                again(wait)
                 return
             end
-            dead[e.id] = true
-            if daily then mark_exhausted(e) end
-            if not daily and M.withdrawn(raw) then
-                M.retire(e)
+            if kind == "down" and downs < 2 then
+                msg.info(e.id .. " is overloaded, trying again in 5s")
+                again(5, true)
+                return
             end
             local said = (res.stdout or ""):sub(1, 300)
             if e.key ~= "" then said = said:gsub(e.key:gsub("%p", "%%%0"), "[key]") end
-            msg.warn((daily and "Daily limit reached for " or "Error from ") .. e.id .. ": " .. said)
+            if kind == "quota" then
+                mark_exhausted(e, wait and wait >= 60 and os.time() + math.ceil(wait) + 60 or nil)
+                msg.warn("Free quota used up for " .. e.id .. " until " .. os.date("%H:%M", exhausted[e.id]) .. ": " .. said)
+            elseif kind == "down" then
+                resting[e.id] = os.time() + 600
+                msg.warn(e.id .. " keeps failing on the service's side, trying it again at "
+                    .. os.date("%H:%M", resting[e.id]) .. ": " .. said)
+            else
+                dead[e.id] = true
+                if kind == "gone" then M.retire(e) end
+                msg.warn("Error from " .. e.id .. ": " .. said)
+            end
             local nxt = current()
             if not nxt then return callback(nil, nothing_left()) end
             cfg.notify("Switching translation model: " .. nxt.id, 4)
-            again(1)
+            mp.add_timeout(1, function() M.chat(system, user, callback, tries + 1, 0) end)
         end)
 end
 
