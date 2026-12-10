@@ -79,6 +79,11 @@ def test_in_real_mpv():
     for d in (os.path.join(conf, "scripts"), os.path.join(conf, "script-opts"), bin_dir):
         os.makedirs(d)
     shutil.copytree(PLUGIN, os.path.join(conf, "scripts", "lingua-subs"))
+    # with LINGUA_UOSC pointing at an unpacked uosc release, our menus go through the real uosc
+    uosc = os.environ.get("LINGUA_UOSC", "")
+    if uosc and os.path.isdir(os.path.join(uosc, "scripts", "uosc")):
+        shutil.copytree(os.path.join(uosc, "scripts", "uosc"), os.path.join(conf, "scripts", "uosc"))
+        shutil.copytree(os.path.join(uosc, "fonts"), os.path.join(conf, "fonts"))
     video = os.path.join(home, "clip.mkv")
     subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=duration=50:size=160x120:rate=5",
                     "-f", "lavfi", "-i", "sine=duration=50", "-shortest", video], check=True)
@@ -152,6 +157,15 @@ def test_in_real_mpv():
         time.sleep(0.5)
         ipc(sock, "keypress", "ENTER")
 
+        # every menu, as uosc gets it
+        for _ in range(2):
+            ipc(sock, "keypress", "Alt+g")
+            time.sleep(1)
+            ipc(sock, "keypress", "ESC")
+            time.sleep(0.3)
+        ipc(sock, "script-message", "lingua-subs", "keys")
+        time.sleep(0.5)
+
         # and the setup check, start to finish
         ipc(sock, "script-message", "lingua-subs", "doctor")
         time.sleep(4)
@@ -180,4 +194,7 @@ def test_in_real_mpv():
           paused and FakeService.answers and 'answers in Spanish: "hola amigo"' in FakeService.answers[-1], (paused, FakeService.answers))
     check("no problems were caught while answering or checking the setup", "Problem in" not in text,
           [l for l in text.splitlines() if "Problem in" in l][:3])
+    if uosc:
+        uosc_errors = [l for l in text.splitlines() if "[uosc]" in l and ("Lua error" in l or "stack traceback" in l)]
+        check("uosc opens every lingua-subs menu without an error", not uosc_errors and "[uosc]" in text, uosc_errors[:3])
     check("no key in mpv's log", "e2e-secret" not in text and "hf_e2etoken" not in text)

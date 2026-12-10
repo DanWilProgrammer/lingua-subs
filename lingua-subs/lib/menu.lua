@@ -37,9 +37,12 @@ local function has_uosc()
 end
 S.has_uosc = has_uosc
 
--- our tables -> what uosc expects
-local function for_uosc(node)
-    local out = { title = node.title, hint = node.hint, id = node.id, keep_open = node.keep_open, type = node.type,
+-- our tables -> what uosc expects. uosc finds submenus by id and breaks
+-- when two share one, so each id is the path to it ("settings/look"):
+-- the same submenu can then sit in two places, like Accessibility does.
+local function for_uosc(node, parent)
+    local id = node.id and ((parent and (parent .. "/") or "") .. node.id) or nil
+    local out = { title = node.title, hint = node.hint, id = id, keep_open = node.keep_open, type = node.type,
         selected_index = node.selected_index, icon = node.icon, separator = node.separator, muted = node.muted,
         selectable = node.selectable, bold = node.bold }
     if node.action then
@@ -48,7 +51,7 @@ local function for_uosc(node)
     end
     if node.items then
         out.items = {}
-        for i, child in ipairs(node.items) do out.items[i] = for_uosc(child) end
+        for i, child in ipairs(node.items) do out.items[i] = for_uosc(child, id or parent) end
     end
     return out
 end

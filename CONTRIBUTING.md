@@ -136,7 +136,7 @@ python3 tests/run.py speakers    # only tests/test_speakers.py
 | `test_units.py` | One module at a time: SRT, styles, languages, JSON and the small helpers. When a scenario fails, these usually say which piece is to blame. |
 | `test_repo.py` | The repository is consistent: settings and docs, menus and actions, version numbers. |
 | `test_installers.py` | Runs `install.sh` and `uninstall.sh` for real, as Linux and as macOS, in a throwaway home folder with stand-in programs. |
-| `test_real_mpv.py` | Starts a real mpv with the plugin, a fake Whisper and a fake AI service, and watches a short clip. Skipped when mpv or ffmpeg is missing. |
+| `test_real_mpv.py` | Starts a real mpv with the plugin, a fake Whisper and a fake AI service, and watches a short clip. Skipped when mpv or ffmpeg is missing. With `LINGUA_UOSC` set to an unpacked uosc release, every menu also goes through the real uosc. |
 
 A test is a function named `test_something()` that calls `check("what should be true", condition, detail)`. A failing check prints its file and line, and the detail, which is usually what the plugin did instead.
 

@@ -15,7 +15,7 @@ def test_keeping_subtitles():
     p = watched_video()
     p.key("menu")
     settings = [i for i in p.menus[-1][1]["items"] if i["title"] == "Settings"][0]
-    keep = [i for i in settings["items"] if i.get("id") == "keep"][0]
+    keep = [i for i in settings["items"] if i["title"] == "Keep saved subtitles for"][0]
     titles = [i["title"] for i in keep["items"]]
     check("the menu offers clear choices, 5 days by default", keep["hint"] == "5 days"
           and titles[:7] == ["1 day", "3 days", "5 days", "2 weeks", "1 month", "3 months", "Until I delete them"], (keep["hint"], titles))

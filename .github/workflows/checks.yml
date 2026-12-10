@@ -19,9 +19,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install lupa
-      - name: mpv and ffmpeg, for the test in a real player
+      - name: mpv, ffmpeg and uosc, for the test in a real player
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y mpv ffmpeg
+        run: |
+          sudo apt-get update && sudo apt-get install -y mpv ffmpeg
+          mkdir -p "$RUNNER_TEMP/uosc"
+          curl -fsSL -o "$RUNNER_TEMP/uosc.zip" https://github.com/tomasklaen/uosc/releases/latest/download/uosc.zip
+          unzip -q "$RUNNER_TEMP/uosc.zip" -d "$RUNNER_TEMP/uosc"
+          echo "LINGUA_UOSC=$RUNNER_TEMP/uosc" >> "$GITHUB_ENV"
       - run: python tests/run.py
 
   shell-scripts:

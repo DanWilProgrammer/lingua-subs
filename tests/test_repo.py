@@ -74,6 +74,20 @@ def test_menus_lead_somewhere():
         walk(menu)
     check(f"all {count} menu entries call an existing action", count > 40 and not used - actions, sorted(used - actions))
 
+    # uosc finds submenus by id and crashes when two share one
+    def ids(node, found):
+        if node.get("items"):
+            if node.get("id"):
+                found.append(node["id"])
+            for child in node["items"]:
+                ids(child, found)
+        return found
+    clashes = []
+    for _, menu in p.menus:
+        found = ids(menu, [])
+        clashes += sorted({i for i in found if found.count(i) > 1})
+    check("no two submenus share an id (uosc crashes on that)", not clashes, clashes)
+
 
 def test_service_list():
     print("install/services.txt")
