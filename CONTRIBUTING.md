@@ -18,6 +18,7 @@ docs/                      the user guide, linked from the README
 tests/                     runs the plugin in a fake mpv, in a real mpv, and the installers
 tools/check_secrets.py     looks for keys and personal data before anything is published
 tools/preview_box.py       draws the on-screen box in every accessibility mode, to pictures
+tools/make_pictures.py     makes the pictures in the README from the plugin itself
 ```
 
 ## How the plugin is built
@@ -149,4 +150,5 @@ GitHub runs every test on Linux and macOS for each push. It also runs shellcheck
 1. `python3 tests/run.py` passes.
 2. `python3 tools/check_secrets.py` finds nothing.
 3. Raise `S.VERSION` in `lib/settings.lua`, and add a section with the same number at the top of `CHANGELOG.md`. A test checks that they match.
-4. Commit, tag (`git tag v1.1.0`), and push with `--tags`.
+4. If something on screen changed, run `python3 tools/make_pictures.py` so the README shows it.
+5. Commit, tag (`git tag v1.1.0`), and push with `--tags`. GitHub then makes the release, with a zip and the notes from the changelog.

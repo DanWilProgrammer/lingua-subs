@@ -33,20 +33,20 @@ The transcription program was not found. Run the installer again, or set `whispe
 **"No translation service is set up yet"**
 Run the installer again and add a service, or write `lingua_subs_providers.conf` by hand. See [services.md](services.md). Subtitles in the original language work without one.
 
-**"Translation paused: every model has used its free quota"**
-The message says when the first one comes back; Gemini's comes back at 09:00 in central Europe. Translation carries on by itself then if the video is still open, or pick the language again later and it continues where it stopped. To keep going now, add another free service by running the installer again. Alt+I shows each model and when it is back.
+**"Translation paused: all your translation models have reached their free limit"**
+Free services allow a certain number of requests a day. The message says how long until the first one is back; Gemini's comes back at 09:00 in central Europe (midnight in California). Translation carries on by itself then if the video is still open, or pick the language again later and it continues where it stopped. To keep going now, run the installer again and add another free service. Alt+I shows each model and when it is back.
 
-**"Translation paused: no model can answer right now"**
-Some models are out of quota and others are overloaded or failing. It tries again by itself at the time shown. Alt+I says which model is which.
+**"Translation paused: no translation model can answer right now"**
+Some models are at their free limit and others are overloaded or not working. It tries again by itself, and the message says when. Alt+I shows which model is which.
 
-**"Translation service busy - retrying"**
-A free service is rate-limiting you. lingua-subs waits and retries by itself. If it happens a lot, lower `api_rate`.
+**"The translation service is busy - trying again"**
+Free services only take so many requests a minute. lingua-subs waits as long as the service asks and tries again by itself. If it happens a lot, lower `api_rate` in `lingua_subs.conf`.
 
 **"The menu needs uosc, or mpv 0.38 or newer"**
 Install [uosc](https://github.com/tomasklaen/uosc), or update mpv. The Linux and macOS installer can install uosc for you.
 
 **Nothing happens when I press Alt+G**
-Another script may use the same key. Change `key_menu` in `lingua_subs.conf`, or look in the console for `[lingua_subs]` lines. With Caps Lock on, the keys still work.
+On a Mac, Alt is the Option key, so press Option+G. Otherwise another script may use the same key: change `key_menu` in `lingua_subs.conf`. Caps Lock does not matter.
 
 **The menu scrolls along with the mouse without a click** (mpv.net)
 mpv.net moves the window when the mouse moves even a pixel while the button is down. Windows then keeps the release, so the menu thinks the button is still held. lingua-subs switches window dragging off while a menu is open, so menus only scroll while you hold the button and drag, or with the wheel. If it still happens, update mpv.net, or add `window-dragging=no` to `mpv.conf`; a click anywhere in the menu also lets go of it.

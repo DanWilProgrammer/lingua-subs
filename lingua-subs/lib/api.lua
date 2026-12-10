@@ -121,7 +121,7 @@ function M.reload() entries = nil; dead = {} end
 local function nothing_left()
     if not entries or #entries == 0 then
         return cfg.local_only and "no service on this computer is set up (local_only is on)"
-            or "no translation service is set up - run the installer"
+            or "no translation service is set up yet - run the installer to add one"
     end
     local quota, busy, failed, at = 0, 0, 0, nil
     for _, e in ipairs(entries) do
@@ -131,14 +131,16 @@ local function nothing_left()
         elseif resting[e.id] then busy = busy + 1
         elseif dead[e.id] then failed = failed + 1 end
     end
-    if not at then return "every model failed - check your keys and internet connection (Alt+I shows which)" end
-    local when = os.date("%H:%M", at)
-    if busy == 0 and failed == 0 then return "every model has used its free quota - the first is back at " .. when, at end
+    if not at then return "none of your translation models work - check your keys and internet connection (Status shows which)" end
+    local when = cfg.when and cfg.when(at) or ("at " .. os.date("%H:%M", at))
+    if busy == 0 and failed == 0 then
+        return "all your translation models have reached their free limit - the first is back " .. when, at
+    end
     local parts = {}
-    if quota > 0 then parts[#parts + 1] = quota .. " out of free quota" end
+    if quota > 0 then parts[#parts + 1] = quota .. " at their free limit" end
     if busy > 0 then parts[#parts + 1] = busy .. " overloaded" end
-    if failed > 0 then parts[#parts + 1] = failed .. " failed" end
-    return "no model can answer right now (" .. table.concat(parts, ", ") .. ") - trying again at " .. when, at
+    if failed > 0 then parts[#parts + 1] = failed .. " not working" end
+    return "no translation model can answer right now (" .. table.concat(parts, ", ") .. ") - trying again " .. when, at
 end
 
 function M.status()
@@ -396,14 +398,15 @@ function M.chat(system, user, callback, tries, downs)
     if locked then
         unlock(function(ok)
             if ok then M.chat(system, user, callback, tries)
-            else callback(nil, "your API keys could not be unlocked - run the installer again") end
+            else callback(nil, "your saved keys could not be opened - run the installer again") end
         end)
         return
     end
     local e = current()
     if not e then return callback(nil, nothing_left()) end
     if cfg.daily_limit > 0 and not is_local(e.url) and M.requests_today() >= cfg.daily_limit then
-        return callback(nil, "the daily limit of " .. cfg.daily_limit .. " requests is reached (max_requests_per_day)")
+        return callback(nil, "you set a limit of " .. cfg.daily_limit .. " requests a day, and it is reached "
+            .. "(max_requests_per_day in lingua_subs.conf)")
     end
 
     local body = {
@@ -455,7 +458,7 @@ function M.chat(system, user, callback, tries, downs)
             end
 
             local raw = (res.stdout or ""):lower()
-            if tries >= 30 then return callback(nil, "the services kept refusing - try again later", os.time() + 600) end
+            if tries >= 30 then return callback(nil, "the translation services kept saying no", os.time() + 600) end
             if has(raw, "temperature") and not no_temperature[e.id] then
                 no_temperature[e.id] = true
                 again(0.5)
@@ -465,7 +468,7 @@ function M.chat(system, user, callback, tries, downs)
             if kind == "busy" then
                 wait = math.floor(math.max(2, math.min(wait or 20, 120)) + 0.5)
                 msg.info(e.id .. " is busy, retrying in " .. wait .. "s")
-                cfg.notify("Translation service busy - retrying in " .. wait .. "s", 5)
+                cfg.notify("The translation service is busy - trying again in " .. wait .. " seconds", 5)
                 again(wait)
                 return
             end
@@ -490,7 +493,7 @@ function M.chat(system, user, callback, tries, downs)
             end
             local nxt = current()
             if not nxt then return callback(nil, nothing_left()) end
-            cfg.notify("Switching translation model: " .. nxt.id, 4)
+            cfg.notify("Trying the next translation model: " .. nxt.model, 4)
             mp.add_timeout(1, function() M.chat(system, user, callback, tries + 1, 0) end)
         end)
 end
@@ -609,7 +612,7 @@ function M.check(done)
                 why = (curl == 6 or curl == 7) and "no connection - are you online, is it running?"
                     or curl == 28 and "did not answer in time"
                     or (http == 401 or http == 403) and "the key was refused - add it again with the installer"
-                    or http and http >= 400 and ("answered with error " .. http)
+                    or http and http >= 400 and ("it answered with error " .. http)
                     or "no list of models (some services have none; translation may still work)"
             end
             results[#results + 1] = { name = e.service, ok = list ~= nil, why = why, models = list and #list or 0,
@@ -621,7 +624,7 @@ function M.check(done)
     if locked then
         unlock(function(ok)
             if not ok then
-                results[1] = { name = "keys", ok = false, why = "your API keys could not be unlocked - run the installer again" }
+                results[1] = { name = "keys", ok = false, why = "your saved keys could not be opened - run the installer again" }
                 return done(results)
             end
             go()

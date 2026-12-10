@@ -156,7 +156,7 @@ def test_delete_and_extras():
     print("delete, keys, status, first run")
     p = Player(fresh_home())
     p.lua('fire("file-loaded")'); p.run()
-    check("first run: a hint about the menu key", any("press Alt+g" in o for o in p.osd()), p.osd())
+    check("first run: a hint about the menu key", any("press Alt+G" in o for o in p.osd()), p.osd())
     p.action("start", "Spanish")
     p.finish_whisper(final_cues(12))
     p.action("delete-video")
@@ -164,11 +164,16 @@ def test_delete_and_extras():
     check("delete removes this video's files and tracks", left == [] and p.tracks() == "", (left, p.tracks()))
     q = Player(p.home)
     q.lua('fire("file-loaded")'); q.run()
-    check("the first-run hint shows only once", not any("press Alt+g" in o for o in q.osd()), q.osd())
+    check("the first-run hint shows only once", not any("press Alt+G" in o for o in q.osd()), q.osd())
     q.action("keys")
-    check("keys overview", "Alt+t  -  hide or show the translation" in q.osd()[-1] and "Alt+g  -  this menu" in q.osd()[-1], q.osd()[-1])
+    raw = q.L.globals().panels["panel"]
+    check("keys overview: each key as it is printed on the keyboard, with what it does",
+          "}Alt+T" in raw and "}hide or show the translation" in raw and "}Alt+G" in raw and "}Ctrl+Left" in raw, q.panel())
+    q.press("ESC")
     q.action("status")
-    check("status shows the version and today's requests", re.search(r"lingua-subs \d+\.\d+\.\d+ - Idle", q.osd()[-1]) and "Online requests today: 2" in q.osd()[-1], q.osd()[-1])
+    check("status shows the version and today's requests", re.search(r"lingua-subs \d+\.\d+\.\d+", q.panel())
+          and "Nothing running" in q.panel() and "Requests to online services today: 2" in q.panel(), q.panel())
+    q.press("ESC")
 
 
 def test_decks_and_card_audio():

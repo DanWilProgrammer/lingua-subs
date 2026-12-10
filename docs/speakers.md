@@ -25,7 +25,7 @@ Everything is under Alt+G ▸ *Speakers*:
 | A name is wrong or missing | *Rename a speaker*. It offers names from the video and the channel, or type one. |
 | One line is given to the wrong person | *The line on screen was said by...* Two clicks, no AI involved. |
 | Many lines are mixed up | *Let the AI review who said what*. One request rereads the conversation and moves lines that are very likely wrong. It leaves things alone when unsure. |
-| Two people share a colour, or one person has two | *Detect voices again* and say how many people talk. This redoes the transcript, and it helps a lot when the number was guessed wrong. |
+| Two people share a colour, or one person has two | *Tell the voices apart again* and say how many people talk. This redoes the transcript, and it helps a lot when the number was guessed wrong. |
 
 People talking over each other is the hardest case for any speaker detection. With Faster-Whisper-XXL, `diarize_model=reverb_v2` is slower but often better at it. It is for personal, non-commercial use only.
 

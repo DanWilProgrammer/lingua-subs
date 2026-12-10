@@ -40,7 +40,7 @@ function S.hide_translation()
     S.hidden = not S.hidden
     S.refresh()
     S.open_menu(true)
-    S.say(S.hidden and ("Translation hidden - " .. o.key_hide_translation .. " shows it again") or "Translation shown", 3)
+    S.say(S.hidden and ("Translation hidden. " .. S.key(o.key_hide_translation) .. " shows it again.") or "Translation shown", 3)
 end
 actions["hide-translation"] = S.hide_translation
 

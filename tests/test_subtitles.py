@@ -30,7 +30,7 @@ def test_stream_with_translation():
     check("audio deleted after transcription", os.listdir(os.path.join(p.cache, "audio")) == [], os.listdir(os.path.join(p.cache, "audio")))
     check("few requests: 2 translations (live lines reused) + 1 for names", (p.count("translate"), p.count("names")) == (2, 1), (p.count("translate"), p.count("names")))
     check("request sent with key and model in priority order", p.requests[0][0] == "model-a" and p.requests[0][3] == ["Authorization: Bearer k1"], p.requests[0][:4])
-    check("the key never appears on curl's command line (mpv logs it)", not any("k1" in a for r in p.requests for a in r[4]), p.requests[0][4])
+    check("the key never appears on curl's command line (mpv logs it)", not any(re.search(r"\bk1\b", a) for r in p.requests for a in r[4]), p.requests[0][4])
     check("request and key files are deleted once the request is done", p.seen_files and not any(os.path.exists(f) for f in p.seen_files), [f for f in p.seen_files if os.path.exists(f)][:3])
     return p
 

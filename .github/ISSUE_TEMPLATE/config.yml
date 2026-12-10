@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting guide
+    url: https://github.com/DanWilProgrammer/lingua-subs/blob/main/docs/troubleshooting.md
+    about: Most problems are covered here, and Alt+G > Help > Check my setup finds many by itself.

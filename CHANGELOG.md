@@ -17,7 +17,8 @@ First release.
 - Test yourself by hiding the translation, a searchable transcript to jump to any line, and pause or replay line by line.
 - Subtitles kept for as long as you choose in the menu, from a day to for good; export to .srt and .ass; delete a video's subtitles, or all of them, at any time.
 - A short main menu with Accessibility one step away, settings in groups, and tips that each show once. In mpv.net, menus scroll only when you hold the button and drag, instead of following the pointer.
-- Messages in mpv's own corner or wherever you like, and a key to show only the important ones.
+- Messages in plain words, in mpv's own corner or wherever you like, on screen long enough to read, and a key to show only the important ones. Times are given as "in 45 minutes", so they mean the same on any clock, and keys as they are printed on the keyboard (Option on a Mac).
+- Keys and status in a clear box: every key with what it does, and which translation models are free right now.
 - Keeps working when things around it change: an error in one feature never stops the rest, programs that changed their options or need updating are retried, withdrawn AI models are replaced, and Check my setup finds what is missing, also by itself after updates.
 - API keys kept in Windows DPAPI, the macOS Keychain or the Linux keyring, and never on a command line; nothing secret ends up in mpv's log. Nothing is sent anywhere you did not set up; optional local-only mode and a daily request limit for paid keys.
 - Installers for Windows, Linux and macOS with guided service setup, and uninstallers.

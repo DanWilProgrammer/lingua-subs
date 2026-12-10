@@ -33,7 +33,7 @@ local function report(where, err)
     if mp.get_time() - last_shown > 10 and S.say then
         last_shown = mp.get_time()
         pcall(S.say, "Something went wrong (" .. where .. ") - everything else keeps working.\n"
-            .. "Alt+G > Help > Check my setup shows what happened.", 6)
+            .. (S.key and S.key(S.o.key_menu) or "Alt+G") .. " > Help > Check my setup shows what happened.", 6)
     end
 end
 

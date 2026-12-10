@@ -175,6 +175,8 @@
 #tips=yes
 
 ### Keys (empty = off) ######################################################
+# Write letters in lowercase: Alt+G here would mean Alt+Shift+G. On a Mac,
+# Alt is the Option key.
 #key_menu=Alt+g
 #key_names=Alt+n
 #key_redo_names=Ctrl+Alt+n

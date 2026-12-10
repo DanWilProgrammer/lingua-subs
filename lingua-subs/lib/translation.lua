@@ -156,11 +156,11 @@ function S.pause_translation(j)
     j.stalled = true
     local why, at = j.why or "no model available", j.retry_at
     if at then
-        -- the time is said once, below
-        why = why:gsub(" %- the first is back at %d+:%d+$", ""):gsub(" %- trying again at %d+:%d+$", "")
+        -- when it comes back is said once, below
+        why = why:gsub(" %- the first is back in .*$", ""):gsub(" %- trying again in .*$", "")
         if why ~= j.said then
-            S.say("Translation paused: " .. why .. ".\nIt carries on by itself at " .. os.date("%H:%M", at)
-                .. " if this video is still open.", 8)
+            S.say("Translation paused: " .. why .. ".\nIt carries on by itself " .. S.from_now(at)
+                .. ", if this video is still open.", 8)
         end
         mp.add_timeout(math.max(5, at - os.time() + 5), function()
             if S.job ~= j or not j.stalled or S.video_key() ~= j.key then return end
@@ -169,7 +169,7 @@ function S.pause_translation(j)
             S.pump(j)
         end)
     else
-        S.say("Translation paused: " .. why .. ".\nPick the language again to continue where it stopped.", 8)
+        S.say("Translation paused: " .. why .. ".\nPick the language again to carry on where it stopped.", 8)
     end
     j.said = why
 end

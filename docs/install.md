@@ -4,23 +4,23 @@ The installers are safe to run more than once. A second run updates the plugin a
 
 ## Windows
 
-You need [mpv](https://mpv.io/installation/) or [mpv.net](https://github.com/mpvnet-player/mpv.net). Download this repository (Code ▸ Download ZIP), unzip it, open PowerShell in the folder and run:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File install\install.ps1
-```
-
-Once the repository is public, this works without downloading anything first:
+You need [mpv](https://mpv.io/installation/) or [mpv.net](https://github.com/mpvnet-player/mpv.net). Open PowerShell (press the Windows key, type *PowerShell*, press Enter) and paste:
 
 ```powershell
 irm https://raw.githubusercontent.com/DanWilProgrammer/lingua-subs/main/install/install.ps1 | iex
+```
+
+That downloads the installer and runs it. To read it first, download this repository instead (Code > Download ZIP), unzip it, open PowerShell in that folder and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install\install.ps1
 ```
 
 The installer does the following:
 
 1. It finds mpv.net (`%APPDATA%\mpv.net`) or mpv (`%APPDATA%\mpv`), and asks which one if you have both.
 2. It copies the plugin into the `scripts` folder.
-3. It offers to download [Faster-Whisper-XXL](https://github.com/Purfview/whisper-standalone-win), about 1.5 GB. This program writes the subtitles and tells speakers apart. With an NVIDIA graphics card it uses the large, most accurate model. Without one it uses a smaller model that is still fast on the processor.
+3. It offers to download [Faster-Whisper-XXL](https://github.com/Purfview/whisper-standalone-win), about 1.5 GB. This program writes the subtitles and tells speakers apart. With an NVIDIA graphics card it uses the large, most accurate model. Without one it uses a smaller model that runs on the processor.
 4. It walks you through adding translation services. For each one it lists the models your key can use and tests the models you pick. See [services.md](services.md).
 5. It stores your API keys encrypted for your Windows account (DPAPI).
 6. It offers ffmpeg (through winget), for answering out loud and sound clips on flashcards.
@@ -69,7 +69,7 @@ The installer asks for the token and keeps it in your keyring.
 
 ## macOS
 
-You need [Homebrew](https://brew.sh). Then run:
+You need [Homebrew](https://brew.sh). Everywhere these pages say Alt, use the Option key. Then run:
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/DanWilProgrammer/lingua-subs/main/install/install.sh)"

@@ -119,6 +119,13 @@ def test_storage_and_platform():
     p = Player(fresh_home())
     check("days in words", lua(p, "return S.describe_days(1), S.describe_days(14), S.describe_days(30), S.describe_days(0), S.describe_days(5)")
           == ("1 day", "2 weeks", "1 month", "until you delete them", "5 days"))
+    check("keys as printed on the keyboard", lua(p, "return S.key('Alt+g'), S.key('Ctrl+LEFT'), S.key('+'), S.key('Ctrl+Alt+n'), S.key('ENTER')")
+          == ("Alt+G", "Ctrl+Left", "+", "Ctrl+Alt+N", "Enter"))
+    check("on a Mac, Alt is the Option key",
+          lua(p, "S.platform.macos = true; local k = S.key('Alt+g'); S.platform.macos = false; return k") == "Option+G")
+    check("times counted from now, the same on any clock",
+          lua(p, "local t = os.time(); return S.from_now(t + 30), S.from_now(t + 44 * 60), S.from_now(t + 3600), S.from_now(t + 3 * 3600), S.from_now(t + 23 * 3600)")
+          == ("in a minute", "in 44 minutes", "in about an hour", "in about 3 hours", "in about a day"))
     check("sizes in words", lua(p, "return S.describe_size(500), S.describe_size(3 * 1048576)") == ("1 KB", "3.0 MB"))
     check("absolute paths stay, relative ones get the folder mpv started in",
           lua(p, "local P = S.platform; return P.absolute('/a/b.mkv'), P.absolute('C:\\\\x.mkv'), P.absolute('https://x.y/z'), P.absolute('clip.mkv')")

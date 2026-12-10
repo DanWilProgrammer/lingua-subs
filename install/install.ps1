@@ -268,9 +268,9 @@ if (-not $SkipServices -and ($imported.Count -eq 0) -and (Test-Path $providers))
 
 if (-not $SkipServices) {
     Say ""
-    Say "Translation needs a chat model. Add as many services as you like:" "Cyan"
-    Say "they are tried in the order you add them, and a free one that runs out"
-    Say "for the day is skipped until its quota comes back."
+    Say "Translation uses an AI service. Add as many as you like: they are tried" "Cyan"
+    Say "in the order you add them, and when a free one reaches its limit, the next"
+    Say "one takes over until it is back. Several free ones together go a long way."
     while ($true) {
         Say ""
         for ($i = 0; $i -lt $catalog.Count; $i++) { Say ("  {0,2}) {1}  ({2})" -f ($i + 1), $catalog[$i].t, $catalog[$i].note) }
@@ -362,7 +362,7 @@ if (-not $fontFound) {
             }
         }
         if (Test-Path (Join-Path $fontDir "OpenDyslexic-Regular.otf")) {
-            Say "OpenDyslexic installed for mpv. Turn the mode on under Alt+G > Settings & accessibility." "Green"
+            Say "OpenDyslexic installed for mpv. Turn the mode on under Alt+G > Accessibility." "Green"
         } else {
             Say "Could not download the font. Get it from https://opendyslexic.org and put the .otf files in $fontDir" "Yellow"
         }
@@ -392,7 +392,7 @@ if (-not (Test-Path $conf)) {
     # UTF-8 without a byte order mark, so a language like Français survives
     [IO.File]::WriteAllLines($conf, [string[]]$example)
     Say "Settings written to $conf" "Green"
-    if (-not $hasNvidia) { Say "No NVIDIA card found: using the small model on the CPU. Edit model= for more accuracy." "Yellow" }
+    if (-not $hasNvidia) { Say "No NVIDIA graphics card found, so the small speech model runs on the processor. For better accuracy (but slower), set model=medium in lingua_subs.conf." "Yellow" }
 } else {
     Say "Kept your existing settings ($conf)."
 }

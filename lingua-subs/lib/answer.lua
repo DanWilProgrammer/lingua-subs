@@ -142,7 +142,7 @@ function S.answer_open()
     local key = S.video_key()
     local list = key and srt.parse(S.transcript(key))
     local cue = list and last_line(list, mp.get_property_number("time-pos") or 0)
-    if not cue then S.say("Nothing has been said yet to answer - start subtitles first", 4); return end
+    if not cue then S.say("Nothing has been said yet. Start subtitles from the menu first.", 4); return end
     if not api.available() then S.say("Answering needs a translation service to mark it - run the installer", 6); return end
     mp.set_property_bool("pause", true)
     local learning = S.learning_language(key)

@@ -58,7 +58,7 @@ M.defaults = {
 M.modes = {
     colorblind = {
         title = "Colour-blind friendly",
-        hint = "Okabe-Ito colours, speakers always labelled",
+        hint = "colours everyone can tell apart, names always shown",
         set = {
             color_speakers = true,
             speaker_colors = "#FFFFFF,#F0E442,#56B4E9,#E69F00,#CC79A7,#009E73",
@@ -94,7 +94,7 @@ M.modes = {
     },
     reading_time = {
         title = "Extra reading time",
-        hint = "short lines stay on screen for at least 2 seconds",
+        hint = "short lines and messages stay on screen longer",
         set = { min_duration = 2 },
     },
 }

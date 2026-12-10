@@ -183,17 +183,26 @@ local function keep_menu()
     return menu
 end
 
+-- A list of choices shows the one in use as its hint, in the same words
+-- as in the list ("Translation on top, original below", not "translation-top").
+local function picked(menu)
+    for _, it in ipairs(menu.items) do
+        if it.hint and it.hint:find("^active") then menu.hint = it.title; break end
+    end
+    return menu
+end
+
 -- sound on flashcards
 local function audio_menu()
     local mode = S.card_audio()
     local function choice(value, title, hint)
         return { title = title, hint = (mode == value and "active - " or "") .. hint, action = { "card-audio", value }, keep_open = true }
     end
-    return { id = "audio", title = "Sound on flashcards", hint = mode, items = {
+    return picked({ id = "audio", title = "Sound on flashcards", items = {
         choice("off", "Off", "no sound"),
         choice("voice", "A computer voice", "Anki reads the word or sentence aloud"),
         choice("clip", "The line from the video", "the speaker's own voice, needs ffmpeg"),
-    } }
+    } })
 end
 
 -- Accessibility sits in the main menu as well as in Settings: whoever
@@ -218,7 +227,7 @@ local function settings_menu()
     local access = S.access_menu()
 
     local active = S.active_theme()
-    local themes = { id = "theme", title = "Theme", hint = active ~= "" and active or "none", items = {
+    local themes = { id = "theme", title = "Theme", hint = active ~= "" and active or "None", items = {
         { title = "None (settings from lingua_subs.conf)", action = { "theme", "" }, keep_open = true },
     } }
     for _, name in ipairs(S.theme_names()) do
@@ -233,14 +242,14 @@ local function settings_menu()
 
     local look_menu = { id = "look", title = "Look", hint = "theme, layout, size, colours", icon = "palette", items = {
         themes,
-        { id = "layout", title = "Layout", hint = l.layout, items = {
+        picked({ id = "layout", title = "Layout", items = {
             choice("layout", "translation-top", "Translation on top, original below"),
             choice("layout", "original-top", "Original on top, translation below"),
             choice("layout", "translation-only", "Translation only"),
-        } },
-        { id = "position", title = "Subtitle position", hint = l.position, items = {
+        } }),
+        picked({ id = "position", title = "Subtitle position", items = {
             choice("position", "bottom", "Bottom"), choice("position", "top", "Top"),
-        } },
+        } }),
         { id = "size", title = "Text size", hint = math.floor(l.text_scale * 100 + 0.5) .. "%", items = {
             { title = "Bigger", action = { "scale", "1.1" }, keep_open = true },
             { title = "Smaller", action = { "scale", "0.9" }, keep_open = true },
@@ -248,30 +257,30 @@ local function settings_menu()
         } },
         colour_menu(l),
         { title = "Background box", hint = check(l.background), action = { "set", "background", l.background and "no" or "yes" }, keep_open = true },
-        { id = "box", title = "Where the answer box sits", hint = l.panel_position, items = {
+        picked({ id = "box", title = "Where the answer box sits", items = {
             choice("panel_position", "center", "Middle of the screen"),
             choice("panel_position", "top", "Top"),
             choice("panel_position", "bottom", "Bottom"),
-        } },
+        } }),
         item("Save this look as a theme", "to share or reuse", "save-theme"),
-        item("Reset the look", "back to your config file", "reset"),
+        item("Reset the look", "back to your settings file", "reset"),
     } }
 
     local study_menu = { id = "study", title = "Word lookup & flashcards", hint = S.lookup_on() and "lookup on" or "lookup off",
         icon = "school", items = {
-        { title = "Word lookup", hint = check(S.lookup_on()) .. " - " .. o.key_lookup .. " explains a word, with flashcards",
+        { title = "Word lookup", hint = check(S.lookup_on()) .. " - " .. S.key(o.key_lookup) .. " explains a word, with flashcards",
             action = { "toggle", "lookup" }, keep_open = true },
         { title = "Example sentences in word lookup", hint = check(S.examples_on()), action = { "toggle", "examples" }, keep_open = true },
-        { id = "cards", title = "Where flashcards go", hint = dest, items = {
+        picked({ id = "cards", title = "Where flashcards go", items = {
             { title = "Anki", hint = dest == "anki" and "active - cards wait while Anki is closed" or nil,
                 action = { "cards-to", "anki" }, keep_open = true },
             { title = "A file", hint = (dest == "file" and "active - " or "") .. "for Quizlet, Mochi, RemNote...",
                 action = { "cards-to", "file" }, keep_open = true },
             { title = "Both", hint = dest == "both" and "active" or nil, action = { "cards-to", "both" }, keep_open = true },
-        } },
+        } }),
         audio_menu(),
         item("Choose the Anki deck", S.anki_deck(), "anki-decks"),
-        { title = "A subdeck per video and language", hint = check(S.choice("anki_subdecks")) .. " - " .. S.anki_deck() .. "::<video>::English - Spanish",
+        { title = "A subdeck per video and language", hint = check(S.choice("anki_subdecks")) .. " - " .. S.anki_deck() .. " > video > English - Spanish",
             action = { "switch", "anki_subdecks" }, keep_open = true },
         item("Check the Anki connection", nil, "anki-check"),
         item("Show the cards file", nil, "cards-file"),
@@ -281,12 +290,12 @@ local function settings_menu()
         access,
         look_menu,
         study_menu,
-        { id = "messages", title = "Messages", hint = S.quiet() and "problems only" or "all", icon = "chat", items = {
-            { title = "Progress messages", hint = check(not S.quiet()) .. " - " .. o.key_messages,
+        { id = "messages", title = "Messages", hint = S.quiet() and "only problems" or "all", icon = "chat", items = {
+            { title = "Progress messages", hint = check(not S.quiet()) .. " - " .. S.key(o.key_messages),
                 action = { "messages" }, keep_open = true },
             spot("top-left", "Top left, where mpv shows its own"),
             spot("top-right", "Top right"),
-            spot("below-title-bar", "Top left, below uosc's title bar"),
+            spot("below-title-bar", "Top left, below the title bar"),
         } },
         keep_menu(),
         { title = "Ancient languages", hint = check(S.ancient_on()) .. " - Latin, Ancient Greek... rougher translations",
@@ -309,13 +318,13 @@ local function speakers_menu()
         fix.items[#fix.items + 1] = item(name, count[label] .. " lines", "fix", label)
         rename.items[#rename.items + 1] = item(name, count[label] .. " lines", "rename", label)
     end
-    local redo = { id = "redo", title = "Detect voices again", hint = "redoes transcript and translations", items = {
-        item("Let the model decide", nil, "retranscribe", "0"),
+    local redo = { id = "redo", title = "Tell the voices apart again", hint = "redoes the subtitles and translations", items = {
+        item("Work out how many by itself", nil, "retranscribe", "0"),
     } }
     for n = 1, 8 do redo.items[#redo.items + 1] = item(n .. (n == 1 and " speaker" or " speakers"), nil, "retranscribe", tostring(n)) end
 
     local menu = { id = "speakers", title = "Speakers", items = {
-        item("Show / hide names", o.key_names, "names"),
+        item("Show / hide names", S.key(o.key_names), "names"),
         item("Ask the AI for names again", "1 request", "redo-names"),
         item("Let the AI review who said what", "1 request", "review"),
     } }
@@ -332,7 +341,7 @@ local function this_video_menu()
     local kept = key and P.exists(S.file(key, "keep"))
     local menu = { id = "video", title = "This video", items = {
         item("Jump to a line", "searchable transcript", "transcript"),
-        { title = "Hide the translation", hint = check(S.hidden) .. " - test yourself, " .. o.key_hide_translation,
+        { title = "Hide the translation", hint = check(S.hidden) .. " - test yourself, " .. S.key(o.key_hide_translation),
             action = { "hide-translation" }, keep_open = true },
         { title = "Keep these subtitles", hint = kept and "kept until you delete them"
             or (S.keep_days() > 0 and ("otherwise deleted after " .. S.describe_days(S.keep_days()) .. " unused") or "kept until you delete them"),
@@ -342,7 +351,7 @@ local function this_video_menu()
             item("Yes, delete them", nil, "delete-video"),
         } },
     } }
-    if S.lookup_on() then table.insert(menu.items, 2, item("Look up a word in this line", o.key_lookup, "lookup-open")) end
+    if S.lookup_on() then table.insert(menu.items, 2, item("Look up a word in this line", S.key(o.key_lookup), "lookup-open")) end
     return menu
 end
 
@@ -353,7 +362,7 @@ local function main_menu()
     for i = 1, quick do items[#items + 1] = langs[i] end
     -- a short list first; every language follows below, and typing searches
     if #items > 0 then items[#items].separator = true end
-    local answer = item("Answer what was just said", o.key_answer .. " - type or speak, get marked", "answer")
+    local answer = item("Answer what was just said", S.key(o.key_answer) .. " - type or speak, get marked", "answer")
     answer.icon = "record_voice_over"
     items[#items + 1] = answer
     local video = this_video_menu()
@@ -366,7 +375,7 @@ local function main_menu()
     items[#items + 1] = settings_menu()
     items[#items + 1] = { id = "help", title = "Help", icon = "help", separator = true, items = {
         item("Keys", "every shortcut", "keys"),
-        item("Status", o.key_status .. " - models in use, what is left today", "status"),
+        item("Status", S.key(o.key_status) .. " - what is running, which models are free", "status"),
         item("Check my setup", "finds what is missing or broken", "doctor"),
         { title = "Tips while you watch", hint = check(S.choice("tips")) .. " - one at a time, each once",
             action = { "switch", "tips" }, keep_open = true },
@@ -498,39 +507,47 @@ actions.reset = function()
     S.say("Look reset")
 end
 
+-- what is going on, in the box: what runs, what is saved, and which
+-- translation models can answer right now
 actions.status = function()
-    local lines = {}
-    for _, m in ipairs(api.status()) do
-        if m.back then lines[#lines + 1] = "   x " .. m.id .. "  (free quota used, back at " .. os.date("%H:%M", m.back) .. ")"
-        elseif m.resting then lines[#lines + 1] = "   x " .. m.id .. "  (overloaded, tried again at " .. os.date("%H:%M", m.resting) .. ")"
-        elseif m.failed then lines[#lines + 1] = "   x " .. m.id .. "  (failed, tried again after a restart)"
-        else lines[#lines + 1] = (m.active and "  > " or "     ") .. m.id end
-    end
-    if #lines == 0 then lines[1] = "   no translation service set up" end
-    local doing = S.running and "Transcribing" or (S.job and ("Translating to " .. S.job.lang)) or "Idle"
-    local used = api.requests_today() .. (o.max_requests_per_day > 0 and (" of " .. o.max_requests_per_day) or "")
+    local doing = S.running and "Making subtitles" or (S.job and ("Translating to " .. S.job.lang)) or "Nothing running"
     local c = S.cache_summary()
     local waiting = S.anki_waiting and S.anki_waiting() or 0
-    S.say("lingua-subs " .. S.VERSION .. " - " .. doing .. "\nLast language: " .. (S.state.last or "-")
-        .. "\nOnline requests today: " .. used
-        .. "\nSaved subtitles: " .. S.count(c.videos, "video") .. ", " .. S.describe_size(c.bytes) .. ", kept " .. S.describe_days(S.keep_days())
-        .. (waiting > 0 and ("\nFlashcards waiting for Anki: " .. waiting) or "")
-        .. "\n\nModels, best first:\n" .. table.concat(lines, "\n"), 8)
+    local rows = {
+        { doing, "strong" },
+        { "Last language: " .. (S.state.last or "none yet") },
+        { "Requests to online services today: " .. api.requests_today()
+            .. (o.max_requests_per_day > 0 and (" of " .. o.max_requests_per_day) or "") },
+        { "Saved subtitles: " .. S.count(c.videos, "video") .. ", " .. S.describe_size(c.bytes)
+            .. ", kept " .. S.describe_days(S.keep_days()) },
+    }
+    if waiting > 0 then rows[#rows + 1] = { S.count(waiting, "flashcard") .. " waiting for Anki" } end
+    rows[#rows + 1] = { "", "rule" }
+    rows[#rows + 1] = { "Translation models, tried in this order", "heading" }
+    local models = api.status()
+    for _, m in ipairs(models) do
+        if m.back then rows[#rows + 1] = { m.id .. " - free limit reached, back " .. S.from_now(m.back), "bad" }
+        elseif m.resting then rows[#rows + 1] = { m.id .. " - overloaded, tried again " .. S.from_now(m.resting), "bad" }
+        elseif m.failed then rows[#rows + 1] = { m.id .. " - failed, tried again when mpv restarts", "bad" }
+        else rows[#rows + 1] = { m.id .. (m.active and " - in use" or " - ready"), m.active and "good" or "text" } end
+    end
+    if #models == 0 then rows[#rows + 1] = { "None set up yet. Run the installer to add one; there are free ones.", "dim" } end
+    S.panel({ title = "lingua-subs " .. S.VERSION, rows = rows, footer = "Esc  close" })
 end
 
 actions.keys = function()
     local list = {
         { o.key_menu, "this menu" }, { o.key_hide_translation, "hide or show the translation" },
-        { o.key_lookup, "look up a word (when switched on)" }, { o.key_names, "show or hide speaker names" },
-        { o.key_redo_names, "ask the AI for names again" }, { o.key_messages, "progress messages on or off" },
-        { o.key_answer, "answer what was just said" },
-        { o.key_pause_each_line, "pause after every line" }, { o.key_replay_line, "replay the line" },
-        { o.key_previous_line, "previous line" }, { o.key_next_line, "next line" },
-        { o.key_speed_up, "faster" }, { o.key_speed_down, "slower" }, { o.key_status, "status" },
+        { o.key_answer, "answer what was just said" }, { o.key_lookup, "look up a word (when switched on)" },
+        { o.key_replay_line, "hear the line again" }, { o.key_previous_line, "previous line" },
+        { o.key_next_line, "next line" }, { o.key_pause_each_line, "pause after every line" },
+        { o.key_speed_down, "slower" }, { o.key_speed_up, "faster" },
+        { o.key_names, "show or hide speaker names" }, { o.key_redo_names, "ask for the names again" },
+        { o.key_messages, "progress messages on or off" }, { o.key_status, "status" },
     }
-    local lines = {}
+    local rows = {}
     for _, k in ipairs(list) do
-        if k[1] ~= "" then lines[#lines + 1] = k[1] .. "  -  " .. k[2] end
+        if k[1] ~= "" then rows[#rows + 1] = { k[2], "key", key = k[1] } end
     end
-    S.say("Keys (change them in lingua_subs.conf)\n" .. table.concat(lines, "\n"), 12)
+    S.panel({ title = "Keys", rows = rows, footer = "Change them in lingua_subs.conf  ·  Esc  close" })
 end

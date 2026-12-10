@@ -229,7 +229,7 @@ function S.identify(key, announce)
     local lines, count, list = speaker_lines(key)
     if #lines == 0 then return false end
     identifying = true
-    if announce then S.say("Identifying speakers (1 AI request)...", 4) end
+    if announce then S.say("Working out who is speaking (1 request)...", 4) end
 
     with_about(key, function(about)
         local known = S.known_people(about.channel)
@@ -379,9 +379,9 @@ function S.review_speakers()
     local key = S.have_transcript()
     if not key then return end
     if not api.available() then S.say("No AI service is set up yet - run the installer to add one", 5); return end
-    if identifying then S.say("Already asking the AI..."); return end
+    if identifying then S.say("Already working on it...", 3); return end
     local _, count, list = speaker_lines(key)
-    if next(count) == nil then S.say("No speaker labels in this transcript"); return end
+    if next(count) == nil then S.say("No speakers are marked in these subtitles", 4); return end
     local names = S.read_pairs(S.file(key, "speakers.txt"))
     local lines, who = {}, {}
     for label in pairs(count) do who[#who + 1] = label .. (names[label] and (" is " .. names[label]) or "") end
@@ -396,7 +396,7 @@ function S.review_speakers()
         .. "confident; when in doubt leave it out. Reply with one line per correction in exactly this format and "
         .. "nothing else: 12 = SPEAKER_01. If nothing needs correcting reply with: none"
     identifying = true
-    S.say("Reviewing speaker labels (1 AI request)...")
+    S.say("Checking who said each line (1 request)...", 4)
     api.chat(prompt, text, function(reply, why)
         identifying = false
         if not reply then S.say("Speaker review: " .. (why or "the request failed"), 6); return end

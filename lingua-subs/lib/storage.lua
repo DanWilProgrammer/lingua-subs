@@ -158,7 +158,7 @@ end
 function S.have_transcript()
     local key = S.video_key()
     if key and P.exists(S.file(key, "srt")) then return key end
-    S.say("No subtitles for this video yet - generate them first")
+    S.say("No subtitles for this video yet. Pick a language in the menu first.", 4)
 end
 
 -- every cached file of a video

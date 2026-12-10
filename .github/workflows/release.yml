@@ -1,0 +1,26 @@
+# Push a tag such as v1.0.1 and this puts a release on GitHub, with a zip
+# of everything and the notes for that version from CHANGELOG.md.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zip
+        run: git archive --format=zip --prefix=lingua-subs/ -o "lingua-subs-${GITHUB_REF_NAME}.zip" HEAD
+      - name: Notes from the changelog
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '$0 == "## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "See CHANGELOG.md." > notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "lingua-subs-${GITHUB_REF_NAME}.zip" --title "lingua-subs ${GITHUB_REF_NAME#v}" --notes-file notes.md

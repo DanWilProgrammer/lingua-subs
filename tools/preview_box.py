@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Draws the on-screen box (word lookup, answer feedback, setup check) to
-PNG files, in each accessibility mode, so a change to its design can be
-looked at without starting mpv.
+"""Draws the on-screen box (word lookup, answer feedback, setup check,
+keys, status) to PNG files, in each accessibility mode, so a change to
+its design can be looked at without starting mpv.
 
     pip install lupa          (and ffmpeg with libass)
     python3 tools/preview_box.py [output folder]
@@ -69,6 +69,11 @@ def main(out):
     p = Player(watched_video().home)
     p.action("doctor")
     render(p.L.globals().panels["panel"], os.path.join(out, "setup-check.png"))
+    p.press("ESC")
+    for name in ("keys", "status"):
+        p.action(name)
+        render(p.L.globals().panels["panel"], os.path.join(out, f"{name}.png"))
+        p.press("ESC")
     print("Pictures written to", out)
 
 

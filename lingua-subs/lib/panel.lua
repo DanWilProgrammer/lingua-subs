@@ -8,7 +8,9 @@
         title    the heading
         rows     { { "text", "kind" }, ... } where kind is one of
                  text, quote, label, good, bad, dim, gap - or a score:
-                 { "Grammar", "score", 7 } draws a bar out of 10
+                 { "Grammar", "score", 7 } draws a bar out of 10,
+                 { "Close", "button", key = "c", run = fn } a button, and
+                 { "this menu", "key", key = "Alt+g" } a key in a list
         input    { placeholder = "..." } when the box takes typed text
         footer   the keys, shown small at the bottom
         keys     { ["Ctrl+r"] = fn, ... } extra keys while it is open;
@@ -170,12 +172,12 @@ local function draw()
                 local value = math.max(0, math.min(10, tonumber(row[3]) or 0))
                 bars[#bars + 1] = { y = y, value = value, label = text }
                 y = y + line_h(size)
-            elseif kind == "button" then
-                -- "f" shows as F, "Ctrl+r" as Ctrl+R
-                local key = #(row.key or "") == 1 and row.key:upper() or (row.key or ""):gsub("%+(%a)$", function(c) return "+" .. c:upper() end)
-                local bh = math.floor(size * 1.55)
-                pills[#pills + 1] = { y = y, h = bh, key = key, text = text, run = row.run }
-                y = y + bh + math.floor(size * 0.3)
+            elseif kind == "button" or kind == "key" then
+                -- a button to click, or ("key") just a key and what it does
+                local plain = kind == "key"
+                local bh = math.floor(size * (plain and 1.3 or 1.55))
+                pills[#pills + 1] = { y = y, h = bh, key = S.key(row.key or ""), text = text, run = row.run, plain = plain }
+                y = y + bh + math.floor(size * (plain and 0.12 or 0.3))
             elseif kind == "big" then add(text, { bold = true, scale = 1.6 })
             elseif kind == "heading" then add(text, { italic = true, bold = not italics, colour = accent, scale = 0.85 })
             elseif kind == "quote" then add(text, { italic = true, scale = 0.92 })
@@ -232,21 +234,30 @@ local function draw()
             l.italic and "\\i1" or "", esc(l.text)))
     end
 
+    local function badge_width(b)
+        local badge_h = math.floor(b.h * 0.8)
+        return math.max(badge_h, math.floor(size * (#b.key > 1 and 0.5 or 0.62) * #b.key + size * 0.6))
+    end
+    -- in a list of keys, what they do starts in one column
+    local widest = 0
+    for _, b in ipairs(pills) do if b.plain then widest = math.max(widest, badge_width(b)) end end
     for _, b in ipairs(pills) do
         local py = y0 + b.y
-        shape(x0 + pad, py, accent, "C8", rounded(inner, b.h, math.floor(b.h / 2)))
+        if not b.plain then shape(x0 + pad, py, accent, "C8", rounded(inner, b.h, math.floor(b.h / 2))) end
         local badge_h = math.floor(b.h * 0.8)
-        local badge_w = math.max(badge_h, math.floor(size * 0.62 * #b.key + size * 0.6))
+        local badge_w = badge_width(b)
         local by = py + math.floor((b.h - badge_h) / 2)
         local bx = x0 + pad + math.floor(b.h * 0.12)
         shape(bx, by, accent, "00", rounded(badge_w, badge_h, math.floor(badge_h / 2)))
-        local ty = py + math.floor((b.h - size) / 2) - math.floor(size * 0.05)
-        -- centred on the badge: the first alignment tag in a line is the one that counts
-        event(string.format("%s\\pos(%d,%d)\\fn%s\\fs%d\\1c&H%s&\\b1}%s", base:gsub("an7", "an8"), bx + math.floor(badge_w / 2),
-            ty, font, math.floor(size * (#b.key > 1 and 0.8 or 1)), style.bgr(look.panel_color), esc(b.key)))
-        event(string.format("%s\\pos(%d,%d)\\fn%s\\fs%d\\fsp%s\\1c&H%s&}%s", base, bx + badge_w + math.floor(size * 0.5), ty,
+        -- both texts are centred on the row's middle line: the first
+        -- alignment tag in an event is the one that counts
+        local mid = py + math.floor(b.h / 2)
+        event(string.format("%s\\pos(%d,%d)\\fn%s\\fs%d\\1c&H%s&\\b1}%s", base:gsub("an7", "an5"), bx + math.floor(badge_w / 2),
+            mid, font, math.floor(size * (#b.key > 1 and 0.8 or 1)), style.bgr(look.panel_color), esc(b.key)))
+        event(string.format("%s\\pos(%d,%d)\\fn%s\\fs%d\\fsp%s\\1c&H%s&}%s", base:gsub("an7", "an4"),
+            bx + (b.plain and widest or badge_w) + math.floor(size * 0.5), mid,
             font, size, tostring(look.letter_spacing), text_c, esc(b.text)))
-        buttons[#buttons + 1] = { x0 = x0 + pad, y0 = py, x1 = x0 + pad + inner, y1 = py + b.h, run = b.run }
+        if b.run then buttons[#buttons + 1] = { x0 = x0 + pad, y0 = py, x1 = x0 + pad + inner, y1 = py + b.h, run = b.run } end
     end
 
     local longest = 0

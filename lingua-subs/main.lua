@@ -54,6 +54,7 @@ require("lib.api").setup({
     daily_limit = o.max_requests_per_day,
     platform = P.name,
     notify = function(text, seconds) S.say(text, seconds, "progress") end,
+    when = S.from_now,
 })
 
 S.style_messages(S.look())
@@ -130,7 +131,7 @@ mp.register_event("file-loaded", function()
     if not S.state.welcomed then
         S.state.welcomed = true
         S.save_state()
-        S.say("lingua-subs is ready: press " .. o.key_menu .. " for AI subtitles and translations", 6)
+        S.say("lingua-subs is ready: press " .. S.key(o.key_menu) .. " for subtitles and translations", 6)
     end
     local key = S.video_key()
     if not o.auto_load or not key or not P.exists(S.file(key, "srt")) then return end

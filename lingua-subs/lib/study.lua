@@ -680,7 +680,7 @@ end
 actions.lookup = function(word)
     if not study then return end
     if study.results[word] then show_result(word); return end
-    if not api.available() then S.say("No AI service set up for lookups"); return end
+    if not api.available() then S.say("No translation service is set up yet - run the installer to add one", 5); return end
     local prompt = string.format("A language learner is watching a video and wants to understand one word from a subtitle. "
         .. "Explain in %s. Reply with exactly these four lines and nothing else:\n"
         .. "MEANING: what the word means in this sentence, in a few words\n"
@@ -690,10 +690,10 @@ actions.lookup = function(word)
     S.say("Looking up \"" .. word .. "\"...", 3)
     api.chat(prompt, "Subtitle (" .. study.language .. "): " .. study.sentence .. "\nWord: " .. word, function(reply, why)
         if not study then return end
-        if not reply then S.say("Lookup failed: " .. (why or "no answer"), 6); return end
+        if not reply then S.say("The lookup failed: " .. (why or "no answer"), 6); return end
         local function field(name) return reply:match(name .. ":%s*([^\r\n]+)") end
         local meaning = field("MEANING")
-        if not meaning then S.say("Lookup failed - no usable answer"); return end
+        if not meaning then S.say("The lookup came back empty. Try again.", 4); return end
         study.results[word] = {
             meaning = meaning,
             base = field("BASE") or word,

@@ -60,6 +60,10 @@ class Player:
         self.names_reply = ("SPEAKER_00 = Maya | maya what do you think\n"
                             "SPEAKER_01 = Theo | theo are you ready for this\nSPEAKER_02 = Theo |")
         self.review_reply = "none"
+        # real sentences instead of the made-up ones, for pictures of the plugin
+        self.lookup_reply = "MEANING: the first letter\nBASE: xalpha (noun)\nEXAMPLE: xalpha xis xgood.\nTRANSLATION: Alpha is good."
+        self.split_reply = "今日\nは\nいい\n天気"
+        self.translations = {}      # original line -> its translation
         self.whisper = None         # pending whisper callback
         self.whisper_args = None
         self.menus = []
@@ -218,9 +222,9 @@ class Player:
         if mode == "gone":
             return self.answer(cb, stdout='{"error":{"code":404,"message":"models/' + model + ' is not found for API version v1beta"}}')
         if kind == "lookup":
-            text = "MEANING: the first letter\nBASE: xalpha (noun)\nEXAMPLE: xalpha xis xgood.\nTRANSLATION: Alpha is good."
+            text = self.lookup_reply
         elif kind == "split":
-            text = "今日\nは\nいい\n天気"
+            text = self.split_reply
         elif kind == "names":
             text = self.names_reply
         elif kind == "review":
@@ -234,6 +238,9 @@ class Player:
                 lab = re.match(r"\[SPEAKER_\d+\]: ", rest)
                 lab = lab.group(0) if lab else ""
                 txt = rest[len(lab):]
+                if txt in self.translations:
+                    out.append(f"{ts} | {lab}{txt} || {lab}{self.translations[txt]}")
+                    continue
                 out.append(f"{ts} | {lab}{txt[:1].upper()}{txt[1:]}! || {lab}" + " ".join("x" + w for w in txt.split()))
             text = "\n".join(out)
         self.answer(cb, stdout=json.dumps({"choices": [{"message": {"content": text}}]}))

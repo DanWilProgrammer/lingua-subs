@@ -67,6 +67,8 @@ case "$(uname -s)" in
     Linux) os=linux ;;
     *) fail "This installer is for Linux and macOS. On Windows, run install.ps1." ;;
 esac
+# mpv's Alt is the Option key on a Mac keyboard
+if [ "$os" = macos ]; then menu_key="Option+G"; else menu_key="Alt+G"; fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -383,9 +385,9 @@ fi
 
 if [ "$skip_services" = no ]; then
     title "Translation"
-    say "Translation needs a chat model. Add as many services as you like: they"
-    say "are tried in the order you add them, and a free one that runs out for"
-    say "the day is skipped until its quota comes back."
+    say "Translation uses an AI service. Add as many as you like: they are tried"
+    say "in the order you add them, and when a free one reaches its limit, the next"
+    say "one takes over until it is back. Several free ones together go a long way."
     while :; do
         say ""
         printf '%s\n' "$catalog" | awk -F'|' '{ printf "  %2d) %s  (%s)\n", NR, $2, $5 }'
@@ -509,7 +511,7 @@ if [ "$font_found" = no ]; then
             [ "$(head -c 4 "$fonts/$f" 2>/dev/null)" = OTTO ] || rm -f "$fonts/$f"
         done
         if [ -f "$fonts/OpenDyslexic-Regular.otf" ]; then
-            good "OpenDyslexic installed for mpv. Turn the mode on under Alt+G > Settings & accessibility."
+            good "OpenDyslexic installed for mpv. Turn the mode on under $menu_key > Accessibility."
         else
             warn "Could not download the font. Get it from https://opendyslexic.org and put the .otf files in $fonts"
         fi
@@ -549,7 +551,7 @@ if [ ! -f "$conf" ]; then
     [ "$keep" != 5 ] && set_option "$conf" keep_days "$keep"
     [ "$ancient" = yes ] && set_option "$conf" ancient_languages yes
     say "Settings written to $conf"
-    [ "$device" = cpu ] && warn "Using the small model on the processor. Change model= for more accuracy."
+    [ "$device" = cpu ] && warn "The small speech model runs on the processor. For better accuracy (but slower), set model=medium in lingua_subs.conf."
 else
     say "Kept your existing settings ($conf)."
 fi
@@ -580,4 +582,4 @@ if [ -n "$log_line" ]; then
     fi
 fi
 
-title "Done. Restart mpv, open a video and press Alt+G."
+title "Done. Restart mpv, open a video and press $menu_key."

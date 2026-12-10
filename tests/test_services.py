@@ -12,7 +12,7 @@ def test_reasons_and_limit():
     p.finish_whisper(final_cues(5))
     p.action("redo-names")
     p.action("redo-names")
-    check("daily limit: the second request is refused, with the reason", p.count("names") == 1 and "daily limit of 1" in p.osd()[-1], p.osd()[-1])
+    check("daily limit: the second request is refused, with the reason", p.count("names") == 1 and "a limit of 1 requests a day" in p.osd()[-1], p.osd()[-1])
     local_only = Player(fresh_home(), conf="max_requests_per_day=1\nlocal_only=yes\n")
     local_only.action("start", "none")
     local_only.finish_whisper(final_cues(5))
@@ -32,7 +32,7 @@ def test_reasons_and_limit():
     s2.fail_models = {"model-a": "daily", "model-b": "daily", "llama": "daily"}
     s2.action("start", "none")
     s2.finish_whisper(final_cues(5))
-    check("all quotas used: says when they come back", any("free quota - the first is back at" in o for o in s2.osd()), s2.osd()[-2:])
+    check("all quotas used: says when they come back", any("reached their free limit - the first is back in" in o for o in s2.osd()), s2.osd()[-2:])
 
 
 def test_waiting_for_models():
@@ -44,7 +44,7 @@ def test_waiting_for_models():
     p.action("start", "Spanish")
     paused = [o for o in p.osd() if "Translation paused" in o]
     check("all quotas used: paused, and says it carries on by itself",
-          len(paused) == 1 and "carries on by itself at" in paused[0] and "free quota" in paused[0], paused)
+          len(paused) == 1 and "carries on by itself in" in paused[0] and "free limit" in paused[0], paused)
     p.fail_models = {}
     p.later(86400 + 600)
     check("once the quota is back it carries on, without picking the language again",
@@ -73,7 +73,7 @@ def test_waiting_for_models():
           asked[:3] == ["model-a"] * 3 and "model-a" not in asked[first_b:]
           and os.path.exists(os.path.join(r.cache, VIDEO + ".Spanish.done")), asked)
     r.action("status")
-    check("the status screen says it is resting, not out of quota", any("model-a@first  (overloaded" in o for o in r.osd()), r.osd()[-1:])
+    check("the status screen says it is resting, not out of quota", "model-a@first - overloaded, tried again in 10 minutes" in " ".join(r.panel().split()), r.panel())
 
     m = Player(fresh_home())
     m.action("start", "none")
@@ -82,7 +82,7 @@ def test_waiting_for_models():
     m.action("start", "Spanish")
     asked = [x[0] for x in m.requests if x[1] == "translate"]
     check("too many this minute: waits as long as the service says, then the same model again",
-          asked[:2] == ["model-a", "model-a"] and any("retrying in 3s" in o for o in m.osd()), (asked, m.osd()[-3:]))
+          asked[:2] == ["model-a", "model-a"] and any("trying again in 3 seconds" in o for o in m.osd()), (asked, m.osd()[-3:]))
 
 
 def test_encrypted_keys():

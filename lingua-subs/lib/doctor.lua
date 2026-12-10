@@ -199,7 +199,7 @@ function S.check_after_update()
         S.save_state()
         for _, r in ipairs(list) do
             if r[1] == "bad" then
-                S.say("lingua-subs: " .. r[2] .. ".\n" .. (r[3] or "") .. "  (Alt+G > Help > Check my setup)", 10)
+                S.say("lingua-subs: " .. r[2] .. ".\n" .. (r[3] or "") .. "  (" .. S.key(o.key_menu) .. " > Help > Check my setup)", 10)
                 return
             end
         end

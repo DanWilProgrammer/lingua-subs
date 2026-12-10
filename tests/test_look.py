@@ -74,13 +74,11 @@ def test_messages():
     print("messages: position and quiet mode")
     p = Player(fresh_home())
     banner = lambda: p.L.eval("last_overlay")
-    p.action("keys")
+    p.key("hide-translation")
     check("top left by default, exactly at mpv's own margins", "\\an7\\pos(25,22)" in banner(), banner()[:60])
     p.action("message-position", "top-right")
-    p.action("keys")
     check("top right when chosen", "\\an9\\pos(1255,22)" in banner(), banner()[:60])
     p.action("message-position", "below-title-bar")
-    p.action("keys")
     check("below uosc's title bar when chosen", "\\an7\\pos(25,86)" in banner(), banner()[:60])
     p.key("messages")
     check("quiet key says what it did", "Progress messages off" in p.osd()[-1], p.osd()[-1])
@@ -89,10 +87,11 @@ def test_messages():
     for i in range(25):
         p.emit(i, sentence(i))
     p.run()
-    progress = [o for o in p.osd()[before:] if "Translating" in o or "Downloading" in o or "Generating" in o]
+    progress = [o for o in p.osd()[before:] if "Translating" in o or "Downloading" in o or "Making subtitles" in o]
     check("quiet mode hides progress news", progress == [], progress)
     p.action("status")
-    check("answers to key presses still show", "lingua-subs " in p.osd()[-1], p.osd()[-1])
+    check("answers to key presses still show", "lingua-subs " in p.panel(), p.panel())
+    p.press("ESC")
     p.fail_models = {"model-a": "network", "model-b": "network", "llama": "network"}
     p.finish_whisper(final_cues(45))
     check("problems still show in quiet mode", any("are you online?" in o for o in p.osd()), p.osd()[-3:])
@@ -204,11 +203,11 @@ def test_tips():
     p.finish_whisper(final_cues(6))
     tips = [m for m in p.osd() if m.startswith("Tip:")]
     check("after the first translation: how to test yourself, and after the names: how to fix them",
-          tips == ["Tip: Alt+t hides the translation, so you can test yourself",
-                   "Tip: Alt+n shows or hides names. A wrong one? Alt+g > Speakers"], tips)
+          tips == ["Tip: Alt+T hides the translation, so you can test yourself",
+                   "Tip: Alt+N shows or hides names. A wrong one? Alt+G > Speakers"], tips)
     p.action("start", "Spanish")
     tips = [m for m in p.osd() if m.startswith("Tip:")]
-    check("after the second translation: answering", len(tips) == 3 and "Alt+a pauses" in tips[-1], tips)
+    check("after the second translation: answering", len(tips) == 3 and "Alt+A pauses" in tips[-1], tips)
     p.action("start", "Dutch")
     check("a translation that is only loaded again shows no new tip",
           len([m for m in p.osd() if m.startswith("Tip:")]) == 3, [m for m in p.osd() if m.startswith("Tip:")])

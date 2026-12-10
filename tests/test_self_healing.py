@@ -23,7 +23,8 @@ def test_errors_do_not_stop_the_plugin():
     check("an error in an event handler does not stop the other handlers",
           any("lingua-subs is ready" in m for m in p.osd()) and "broken handler" in p.lua(f"return {shared}.problems[1].error"))
     p.action("status")
-    check("everything else keeps working", "lingua-subs " in p.osd()[-1] and "Models, best first" in p.osd()[-1], p.osd()[-1])
+    check("everything else keeps working", "lingua-subs " in p.panel() and "tried in this order" in p.panel(), p.panel())
+    p.press("ESC")
     p.action("boom"); p.action("boom")
     check("the same error repeated is counted, not listed again", p.lua(f"return {shared}.problems[2].count") == 1
           and p.lua(f"return {shared}.problems[1].count") >= 2, p.lua(f"return {shared}.problems[1].count"))
@@ -44,7 +45,7 @@ def test_updated_programs():
     q.action("start", "none")
     args = q.whisper_args or []
     check("a Whisper that refuses an option is run again with the basic ones",
-          args and "--max_line_width" not in args and "--model" in args and "retrying with basic options" in "".join(q.osd()), args)
+          args and "--max_line_width" not in args and "--model" in args and "basic options" in "".join(q.osd()), args)
     q.finish_whisper(final_cues(6))
     check("and its transcript is used", len(q.lines()) == 6, len(q.lines()))
 

@@ -23,7 +23,7 @@ local o = S.o
 
 S.running = nil             -- key of the video being transcribed
 S.target = nil              -- language picked in the menu, nil = original only
-S.speakers_wanted = nil     -- speaker count picked in "Detect voices again"
+S.speakers_wanted = nil     -- speaker count picked in "Tell the voices apart again"
 
 local live = nil            -- { key, count, path } while Whisper prints lines
 local hf_token = nil        -- the Hugging Face token once unlocked, only ever in memory
@@ -213,7 +213,7 @@ local function transcribe(key, input, is_download, with_speakers)
     S.running = key
     live = { key = key, count = 0, path = S.file(key, "live.srt") }
     os.remove(live.path)
-    S.say("Generating subtitles - the first lines appear in a moment", 8, "progress")
+    S.say("Making subtitles. The first lines appear in a moment.", 8, "progress")
     msg.info("Transcribing " .. input .. " with " .. path)
 
     mp.command_native_async({ name = "subprocess", args = arguments(kind, path, input, with_speakers), capture_stderr = true },
@@ -238,14 +238,14 @@ local function transcribe(key, input, is_download, with_speakers)
                     -- a newer or older version that no longer knows one of our options
                     basic = true
                     msg.warn("The transcription program refused an option; using only the basic ones from now on")
-                    S.say("The transcription program changed - retrying with basic options...", 6)
+                    S.say("The transcription program has changed. Trying again with its basic options...", 6)
                     transcribe(key, input, is_download, with_speakers)
                 elseif with_speakers then
-                    S.say("Speaker detection failed - retrying without it...", 6)
+                    S.say("Telling the speakers apart failed. Trying again without it...", 6)
                     transcribe(key, input, is_download, false)
                 else
                     if is_download then os.remove(input) end
-                    S.say("Subtitle generation failed - open the console (`) for details", 8)
+                    S.say("Making subtitles failed. " .. S.key(o.key_menu) .. " > Help > Check my setup shows what is wrong.", 8)
                 end
                 return
             end
@@ -405,7 +405,7 @@ end
 -- lang is a language name, or "none" for the original only
 function S.start(lang)
     local key, stream = S.video_key()
-    if not key then S.say("Open a video first"); return end
+    if not key then S.say("Open a video first", 3); return end
     S.target = lang ~= "none" and lang or nil
     if S.target then
         remember(S.target)
