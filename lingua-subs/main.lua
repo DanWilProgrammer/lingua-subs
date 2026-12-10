@@ -46,30 +46,14 @@ local o = {
     auto_load = true,
     ytdl_path = "",
     ytdl_auto_update = false,
-    local_only = false,             -- only use translation services on this computer
-    -- word lookup and flashcards (off until switched on here or in the menu)
-    word_lookup = false,
-    lookup_examples = false,
-    native_language = "English",    -- explanations are written in this language
-    flashcards = "anki",            -- anki | file | both. Anki falls back to the file when it is closed.
-    cards_file = "",                -- empty = "lingua-subs cards.tsv" in Documents
-    card_screenshot = true,
-    anki_url = "http://127.0.0.1:8765",
-    anki_deck = "lingua-subs",      -- created when missing
-    anki_note_type = "",            -- empty = a "lingua-subs" note type, created when missing
-    anki_front_field = "Front",     -- only used with your own note type
-    anki_back_field = "Back",
-    anki_tags = "lingua-subs",
     -- look
     theme = "",
     dyslexia_font = "OpenDyslexic",
     -- keys, empty = not bound
-    message_top = 12,               -- where messages appear, % from the top
     key_menu = "Alt+g",
     key_names = "Alt+n",
     key_redo_names = "Ctrl+Alt+n",
     key_status = "Alt+i",
-    key_lookup = "Alt+w",
     key_pause_each_line = "Alt+p",
     key_replay_line = "Alt+r",
     key_previous_line = "Ctrl+LEFT",
@@ -81,30 +65,13 @@ for key, value in pairs(style.defaults) do o[key] = value end
 options.read_options(o, "lingua_subs")
 
 local is_windows = package.config:sub(1, 1) == "\\"
-math.randomseed(os.time())
 local SELF = mp.get_script_name()
 local BATCH = 80        -- lines per translation request
 local KEPT = { srt = true, ass = true, tr = true, done = true, txt = true }
--- never worth keeping: request bodies, downloaded audio, half downloads
-local TEMPORARY = { json = true, webm = true, m4a = true, opus = true, mp3 = true, wav = true, part = true, ytdl = true, jpg = true }
 
 local function expand(path) return mp.command_native({ "expand-path", path }) end
 local function exists(path) return path and utils.file_info(path) ~= nil end
--- Messages are drawn a little lower than mpv's own, so uosc's title bar
--- does not cover them.
-local banner = mp.create_osd_overlay("ass-events")
-local banner_timer = nil
-local banner_scale, banner_bold = 1, false
-local function osd(text, seconds)
-    banner.res_x, banner.res_y = 0, 720
-    local safe = tostring(text):gsub("\\", "/"):gsub("{", "("):gsub("}", ")"):gsub("\n", "\\N")
-    banner.data = string.format("{\\an7\\pos(24,%d)\\fs%d\\bord%s\\b%d\\shad1\\3c&H000000&}%s",
-        math.floor(720 * o.message_top / 100), math.floor(28 * banner_scale + 0.5), banner_bold and "4" or "2",
-        banner_bold and 1 or 0, safe)
-    banner:update()
-    if banner_timer then banner_timer:kill() end
-    banner_timer = mp.add_timeout(seconds or 4, function() banner.data = ""; banner:update() end)
-end
+local function osd(text, seconds) mp.osd_message(text, seconds or 4) end
 
 local conf_dir = expand("~~/script-opts")
 local state_path = utils.join_path(conf_dir, "lingua_subs_state.json")
@@ -118,11 +85,6 @@ local marker = utils.join_path(cache, ".lingua-subs-cache")
 
 local function make_dir(dir)
     if exists(dir) then return false end
-    -- cmd would treat these as commands, so refuse rather than risk it
-    if is_windows and dir:find('[&|<>^%%!"]') then
-        msg.warn("Not creating a folder with special characters in its name: " .. dir)
-        return false
-    end
     local args = is_windows and { "cmd", "/c", "mkdir", dir } or { "mkdir", "-p", dir }
     mp.command_native({ name = "subprocess", args = args, playback_only = false, capture_stdout = true, capture_stderr = true })
     return true
@@ -136,16 +98,12 @@ if make_dir(cache) then
 end
 make_dir(audio_dir)
 make_dir(tmp_dir)
--- if a subfolder could not be made, work in the cache folder itself
-if not exists(audio_dir) then audio_dir = cache end
-if not exists(tmp_dir) then tmp_dir = cache end
 
 api.setup({
     providers_path = utils.join_path(conf_dir, "lingua_subs_providers.conf"),
     exhausted_path = utils.join_path(conf_dir, "lingua_subs_quota.txt"),
     tmp_dir = tmp_dir,
     temperature = o.api_temperature,
-    local_only = o.local_only,
 })
 
 ---------------------------------------------------------------------
@@ -203,13 +161,6 @@ local function look()
     local theme = name ~= "" and theme_path(name) and style.read_theme(theme_path(name)) or nil
     return style.resolve(o, theme, state.overrides, state.modes, o.dyslexia_font)
 end
-
--- messages follow the large text and high contrast modes too
-local function style_messages()
-    local l = look()
-    banner_scale, banner_bold = l.text_scale, state.modes.high_contrast and true or false
-end
-style_messages()
 
 ---------------------------------------------------------------------
 -- which video, which files
@@ -593,13 +544,8 @@ pump = function(j)
         job = nil
         return
     end
-    -- No percentage while Whisper is still adding lines: the total keeps
-    -- growing, so the number would jump around.
-    if running == j.key then
-        if done > 0 then osd(string.format("Translating to %s while transcribing: %d lines so far", j.lang, done), 5) end
-    elseif done > 0 then
-        j.percent = math.max(j.percent or 0, math.floor(done / #list * 100))
-        osd(string.format("Translating to %s: %d%%", j.lang, j.percent), 5)
+    if done > 0 and #list > 0 then
+        osd(string.format("Translating to %s: %d%%", j.lang, math.floor(done / #list * 100)), 5)
     end
 
     local pos = (mp.get_property_number("time-pos") or 0) - 5
@@ -781,7 +727,7 @@ local function download_audio(key, url)
     local args = {
         ytdl(), "-f", "bestaudio/best", "--no-playlist", "--no-warnings",
         "-o", utils.join_path(audio_dir, key .. ".%(ext)s"),
-        "--print", "after_move:filepath", "--no-simulate", "--", url,
+        "--print", "after_move:filepath", "--no-simulate", url,
     }
     mp.command_native_async({ name = "subprocess", args = args, capture_stdout = true, capture_stderr = true },
         function(ok, res)
@@ -978,88 +924,6 @@ local function language_list()
     return list
 end
 
-local function lookup_on()
-    if state.lookup ~= nil then return state.lookup end
-    return o.word_lookup
-end
-
-local function destination()
-    return state.flashcards or o.flashcards
-end
-
-local function deck()
-    return state.anki_deck or o.anki_deck
-end
-
-local function examples_on()
-    if state.examples ~= nil then return state.examples end
-    return o.lookup_examples
-end
-
-local COLOURS = {
-    { "White", "#FFFFFF" }, { "Yellow", "#FFE67F" }, { "Sky blue", "#7FD2FF" }, { "Mint", "#B4FFB4" },
-    { "Pink", "#FFB3D9" }, { "Orange", "#FFB86B" }, { "Lavender", "#C9B3FF" }, { "Cyan", "#7FF5F5" },
-    { "Lime", "#C8F56E" }, { "Coral", "#FF8F80" }, { "Gold", "#FFD24D" }, { "Peach", "#FFD1B3" },
-    { "Light grey", "#D9D9D9" }, { "Red", "#FF6B6B" },
-}
-
--- the palette as chosen by the user, before accessibility modes replace it
-local function own_palette()
-    local name = active_theme()
-    local theme = name ~= "" and theme_path(name) and style.read_theme(theme_path(name)) or nil
-    local list = {}
-    for hex in style.resolve(o, theme, state.overrides, {}, "").speaker_colors:gmatch("#?%x%x%x%x%x%x") do
-        list[#list + 1] = (hex:sub(1, 1) == "#" and hex or ("#" .. hex)):upper()
-    end
-    if #list == 0 then list[1] = "#FFFFFF" end
-    return list
-end
-
--- One entry per colour slot. Voices take slots in the order they were
--- detected, so the entry shows who has that slot in the current video.
-local function speaker_colour_menu(l)
-    local palette = own_palette()
-    local key = video_key()
-    local names = key and read_pairs(file(key, "speakers.txt")) or {}
-    local _, count = speaker_lines(key or "")
-    local who = {}
-    for label in pairs(count) do
-        local n = tonumber(label:match("%d+$")) or 0
-        for other, other_name in pairs(names) do
-            local m = tonumber(other:match("%d+$"))
-            if names[label] and m and m < n and other_name:lower() == names[label]:lower() then n = m end
-        end
-        local slot = n % #palette + 1
-        local name = names[label] or ("Speaker " .. (n + 1))
-        who[slot] = who[slot] or {}
-        local seen = false
-        for _, have in ipairs(who[slot]) do seen = seen or have == name end
-        if not seen then table.insert(who[slot], name) end
-    end
-
-    local menu = { id = "colours", title = "Speaker colours", hint = check(l.color_speakers), items = {
-        { title = "Use a colour per speaker", hint = check(l.color_speakers),
-            action = { "set", "color_speakers", l.color_speakers and "no" or "yes" }, keep_open = true },
-    } }
-    if state.modes.colorblind or state.modes.high_contrast then
-        menu.items[#menu.items + 1] = { title = "An accessibility mode is on and uses its own colours", hint = "your choices apply when it is off" }
-    end
-    for slot = 1, math.min(8, math.max(#palette, 4)) do
-        local current = palette[(slot - 1) % #palette + 1]
-        local label = "?"
-        for _, c in ipairs(COLOURS) do if c[2] == current then label = c[1] end end
-        local entry = { id = "colour-" .. slot, hint = label ~= "?" and label or current, items = {},
-            title = who[slot] and table.concat(who[slot], ", ") or ("Speaker " .. slot) }
-        for _, c in ipairs(COLOURS) do
-            entry.items[#entry.items + 1] = { title = c[1], hint = c[2] == current and "active" or nil,
-                action = { "speaker-colour", tostring(slot), c[2] }, keep_open = true }
-        end
-        menu.items[#menu.items + 1] = entry
-    end
-    menu.items[#menu.items + 1] = { title = "Back to the original colours", action = { "speaker-colour", "0", "" }, keep_open = true }
-    return menu
-end
-
 local function settings_menu()
     local l = look()
     local access = { id = "access", title = "Accessibility", items = {} }
@@ -1094,21 +958,8 @@ local function settings_menu()
             { title = "Smaller", action = { "scale", "0.9" }, keep_open = true },
             { title = "Reset", action = { "scale", "0" }, keep_open = true },
         } },
-        speaker_colour_menu(l),
+        { title = "Speaker colours", hint = check(l.color_speakers), action = { "set", "color_speakers", l.color_speakers and "no" or "yes" }, keep_open = true },
         { title = "Background box", hint = check(l.background), action = { "set", "background", l.background and "no" or "yes" }, keep_open = true },
-        { title = "Word lookup", hint = check(lookup_on()) .. " - " .. o.key_lookup .. " explains a word, with Anki export",
-            action = { "toggle", "lookup" }, keep_open = true },
-        { title = "Example sentences in word lookup", hint = check(examples_on()), action = { "toggle", "examples" }, keep_open = true },
-        { id = "cards", title = "Flashcards", hint = destination(), items = {
-            { title = "Send cards to Anki", hint = destination() == "anki" and "active - saved to a file while Anki is closed" or nil,
-                action = { "cards-to", "anki" }, keep_open = true },
-            { title = "Save cards to a file", hint = destination() == "file" and "active - for Quizlet, Mochi, RemNote..." or "for Quizlet, Mochi, RemNote...",
-                action = { "cards-to", "file" }, keep_open = true },
-            { title = "Both", hint = destination() == "both" and "active" or nil, action = { "cards-to", "both" }, keep_open = true },
-            item("Choose the Anki deck", deck(), "anki-decks"),
-            item("Check the Anki connection", nil, "anki-check"),
-            item("Show the cards file", nil, "cards-file"),
-        } },
         item("Save this look as a theme", "to share or reuse", "export"),
         item("Reset the look", "back to your config file", "reset"),
     } }
@@ -1154,7 +1005,6 @@ local function main_menu()
     for i = 1, quick do items[#items + 1] = langs[i] end
     items[#items + 1] = settings_menu()
     items[#items + 1] = speakers_menu()
-    if lookup_on() then items[#items + 1] = item("Look up a word in this line", o.key_lookup, "lookup-open") end
     items[#items + 1] = item("Status", o.key_status, "status")
     for i = quick + 1, #langs do items[#items + 1] = langs[i] end
     return { type = "lingua-subs", title = "Subtitles - type to search a language", items = items }
@@ -1192,7 +1042,8 @@ local function select_from(node)
     })
 end
 
-local function present(menu, update)
+open_menu = function(update)
+    local menu = main_menu()
     if has_uosc() then
         mp.commandv("script-message-to", "uosc", update and "update-menu" or "open-menu", utils.format_json(for_uosc(menu)))
     elseif update then
@@ -1204,10 +1055,7 @@ local function present(menu, update)
     end
 end
 
-open_menu = function(update) present(main_menu(), update) end
-
 local function restyle()
-    style_messages()
     save_state()
     refresh()
     open_menu(true)
@@ -1230,14 +1078,7 @@ end
 actions.mode = function(name)
     state.modes[name] = not state.modes[name] or nil
     restyle()
-    local text = style.modes[name].title .. ": " .. check(state.modes[name])
-    -- the font may also be installed in Windows itself, so this is only a hint
-    if name == "dyslexia" and state.modes[name] and o.dyslexia_font == "OpenDyslexic"
-        and not exists(expand("~~/fonts/OpenDyslexic-Regular.otf")) then
-        osd(text .. "\nIf the letters look unchanged, run the installer again to add the OpenDyslexic font.", 6)
-        return
-    end
-    osd(text, 2)
+    osd(style.modes[name].title .. ": " .. check(state.modes[name]), 2)
 end
 
 actions.theme = function(name)
@@ -1258,21 +1099,6 @@ actions.scale = function(factor)
     else
         local now = tonumber(state.overrides.text_scale) or look().text_scale / (state.modes.large_text and 1.35 or 1)
         state.overrides.text_scale = math.max(0.5, math.min(2.5, math.floor(now * factor * 100 + 0.5) / 100))
-    end
-    restyle()
-end
-
--- slot 0 clears the choices
-actions["speaker-colour"] = function(slot, hex)
-    slot = tonumber(slot) or 0
-    if slot == 0 then
-        state.overrides.speaker_colors = nil
-    else
-        local palette = own_palette()
-        local size = #palette
-        for i = size + 1, slot do palette[i] = palette[(i - 1) % size + 1] end
-        palette[slot] = hex
-        state.overrides.speaker_colors = table.concat(palette, ",")
     end
     restyle()
 end
@@ -1306,346 +1132,6 @@ actions.status = function()
     osd(doing .. "\nLast language: " .. (state.last or "-") .. "\n\nModels, best first:\n" .. table.concat(lines, "\n"), 8)
 end
 
----------------------------------------------------------------------
--- word lookup and Anki
----------------------------------------------------------------------
-
-local study = nil       -- the line being looked at
-
-actions.toggle = function(what)
-    if what == "lookup" then state.lookup = not lookup_on() else state.examples = not examples_on() end
-    save_state()
-    open_menu(true)
-end
-
--- language of the subtitle track that is showing, nil for the original
-local function shown_language(key)
-    local prefix = key .. "."
-    for _, t in ipairs(mp.get_property_native("track-list") or {}) do
-        local _, name = utils.split_path(t["external-filename"] or "")
-        if t.type == "sub" and t.selected and name:sub(1, #prefix) == prefix and name:match("%.ass$") then
-            local lang = name:sub(#prefix + 1, -5)
-            return lang ~= "original" and lang or nil
-        end
-    end
-end
-
-local EDGES = { "¿", "¡", "«", "»", "“", "”", "„", "‘", "’", "…", "—", "–" }
-
-local function split_words(sentence)
-    local list, seen = {}, {}
-    for word in sentence:gmatch("%S+") do
-        for _, mark in ipairs(EDGES) do word = word:gsub(mark, "") end
-        word = word:gsub("^%p+", ""):gsub("%p+$", "")
-        if word ~= "" and not seen[word:lower()] then seen[word:lower()] = true; list[#list + 1] = word end
-    end
-    return list
-end
-
-local function html(text)
-    return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub("\n", "<br>"))
-end
-
-local function plain(text)
-    return (text:gsub("[\t\r]", " "):gsub("\n+", " · "))
-end
-
-local function cards_path()
-    if o.cards_file ~= "" then return expand(o.cards_file) end
-    local docs = is_windows and os.getenv("USERPROFILE") and (os.getenv("USERPROFILE") .. "\\Documents")
-        or os.getenv("HOME") or conf_dir
-    return utils.join_path(docs, "lingua-subs cards.tsv")
-end
-
--- Front <tab> Back <tab> Context <tab> Source: Anki, Quizlet, Mochi,
--- RemNote and most other apps can import this as it is.
-local function save_card_to_file(card)
-    local path = cards_path()
-    local new = not exists(path)
-    local f = io.open(path, "ab")
-    if not f then osd("Could not write " .. path, 6); return false end
-    if new then f:write("\239\187\191") end
-    f:write(plain(card.front), "\t", plain(card.back), "\t", plain(card.context or ""), "\t", plain(card.source or ""), "\r\n")
-    f:close()
-    return true
-end
-
--- AnkiConnect, http://127.0.0.1:8765 by default. Everything goes in one
--- "multi" call: make the deck and note type if they are missing, then
--- add the note.
-local function anki(calls, done)
-    local path = utils.join_path(tmp_dir, "anki-" .. math.random(100000, 999999) .. ".json")
-    local f = io.open(path, "wb")
-    if not f then return done(nil) end
-    -- without a version AnkiConnect answers each call in a different shape
-    for _, call in ipairs(calls) do call.version = 6 end
-    f:write(utils.format_json({ action = "multi", version = 6, params = { actions = calls } }))
-    f:close()
-    local args = { "curl", "-s", "--max-time", "15", "-X", "POST", o.anki_url,
-        "-H", "Content-Type: application/json", "--data-binary", "@" .. path }
-    mp.command_native_async({ name = "subprocess", args = args, playback_only = false, capture_stdout = true, capture_stderr = true },
-        function(ok, res)
-            os.remove(path)
-            local reply = ok and res and res.status == 0 and utils.parse_json(res.stdout or "")
-            if type(reply) ~= "table" then return done(nil) end
-            if type(reply.error) == "string" then return done(nil, reply.error) end
-            done(type(reply.result) == "table" and reply.result or {})
-        end)
-end
-
-local NOTE_TYPE = {
-    modelName = "lingua-subs",
-    inOrderFields = { "Front", "Back", "Context", "Picture", "Source" },
-    css = ".card{font-family:sans-serif;font-size:26px;text-align:center;line-height:1.4}"
-        .. ".back{font-size:24px}.context{font-size:18px;opacity:.75;margin-top:14px}"
-        .. ".source{font-size:13px;opacity:.5;margin-top:10px}img{max-width:100%;margin-top:12px;border-radius:6px}",
-    cardTemplates = { {
-        Name = "Card 1",
-        Front = "<div class=front>{{Front}}</div>",
-        Back = "{{FrontSide}}<hr id=answer><div class=back>{{Back}}</div><div class=context>{{Context}}</div>"
-            .. "{{Picture}}<div class=source>{{Source}}</div>",
-    } },
-}
-
-local function send_to_anki(card, done)
-    local custom = o.anki_note_type ~= ""
-    local fields
-    if custom then
-        local back = card.back .. (card.context and ("\n\n" .. card.context) or "") .. (card.source and ("\n" .. card.source) or "")
-        fields = { [o.anki_front_field] = html(card.front), [o.anki_back_field] = html(back) }
-    else
-        fields = { Front = html(card.front), Back = html(card.back), Context = html(card.context or ""), Source = html(card.source or "") }
-    end
-    local tags = {}
-    for tag in o.anki_tags:gmatch("[^,%s]+") do tags[#tags + 1] = tag end
-    local note = {
-        deckName = deck(), modelName = custom and o.anki_note_type or NOTE_TYPE.modelName,
-        fields = fields, tags = tags, options = { allowDuplicate = false },
-    }
-    local shot = nil
-    if o.card_screenshot and not custom and card.picture then
-        shot = card.picture
-        note.picture = { { path = shot, filename = "lingua-subs-" .. os.time() .. "-" .. math.random(1000, 9999) .. ".jpg", fields = { "Picture" } } }
-    end
-    local calls = { { action = "createDeck", params = { deck = deck() } } }
-    if not custom then calls[#calls + 1] = { action = "createModel", params = NOTE_TYPE } end
-    calls[#calls + 1] = { action = "addNote", params = { note = note } }
-    anki(calls, function(results, err)
-        if shot then os.remove(shot) end
-        if not results then return done(false, err) end
-        local last = results[#results]
-        local problem = type(last) == "table" and type(last.error) == "string" and last.error
-        if problem then return done(false, problem) end
-        done(true)
-    end)
-end
-
--- card = { front, back, context, source, picture }
-local function add_card(card)
-    local where = destination()
-    if where == "file" then
-        if save_card_to_file(card) then osd("Card saved to " .. cards_path(), 4) end
-        if card.picture then os.remove(card.picture) end
-        return
-    end
-    send_to_anki(card, function(ok, err)
-        if ok then
-            if where == "both" then save_card_to_file(card) end
-            osd("Added to Anki (" .. deck() .. ")", 3)
-        elseif err and err:find("duplicate") then
-            osd("Already in Anki", 3)
-        elseif err then
-            osd("Anki: " .. err, 6)
-        elseif save_card_to_file(card) then
-            -- Anki is closed or AnkiConnect is missing: never lose the card
-            osd("Anki isn't open - card saved to " .. cards_path() .. " instead.\nOpen Anki with AnkiConnect to send cards straight there.", 7)
-        end
-    end)
-end
-
-local function snapshot()
-    if not o.card_screenshot or o.anki_note_type ~= "" or destination() == "file" then return nil end
-    local path = utils.join_path(tmp_dir, "card-" .. os.time() .. "-" .. math.random(1000, 9999) .. ".jpg")
-    mp.commandv("screenshot-to-file", path, "video")
-    return exists(path) and path or nil
-end
-
-local function word_menu()
-    local items = {}
-    for _, word in ipairs(study.words) do
-        local known = study.results[word]
-        items[#items + 1] = item(word, known and known.meaning or nil, "lookup", word)
-    end
-    if #study.words <= 1 and #study.sentence > 12 then
-        items[#items + 1] = item("Split this line into words", "1 AI request", "lookup-split")
-    end
-    items[#items + 1] = item("Make a flashcard of the whole sentence", nil, "anki-sentence")
-    return { type = "lingua-subs-words", title = study.sentence, items = items }
-end
-
-local function result_menu(word)
-    local r = study.results[word]
-    local items = {
-        { title = r.meaning, hint = "meaning here" },
-        { title = r.base, hint = "dictionary form" },
-    }
-    if examples_on() or study.show_example then
-        items[#items + 1] = { title = r.example, hint = "example" }
-        items[#items + 1] = { title = r.example_meaning, hint = "its meaning" }
-    else
-        items[#items + 1] = { title = "Show an example sentence", action = { "lookup-example", word }, keep_open = true }
-    end
-    items[#items + 1] = item("Make a flashcard of this word", destination() == "file" and "to the cards file" or deck(), "anki-word", word)
-    items[#items + 1] = item("Make a flashcard of the whole sentence", nil, "anki-sentence")
-    items[#items + 1] = item("Back to the words", nil, "lookup-back")
-    return { type = "lingua-subs-words", title = word, items = items }
-end
-
--- pause and list the words of the line on screen
-actions["lookup-open"] = function()
-    if not lookup_on() then
-        osd("Word lookup is off - switch it on under Settings & accessibility", 5)
-        return
-    end
-    local key = video_key()
-    local list = key and srt.parse(transcript(key))
-    local cue = list and srt.at(list, mp.get_property_number("time-pos") or 0)
-    if not cue then osd("No subtitle line here yet"); return end
-    local lang = shown_language(key)
-    local t = lang and store(key, lang)[cue.id]
-    if t and t.text ~= "" then
-        study = { sentence = t.text, other = t.fixed or cue.text, language = lang }
-    else
-        study = { sentence = cue.text, language = "the language of the sentence" }
-    end
-    study.words, study.results = split_words(study.sentence), {}
-    mp.set_property_bool("pause", true)
-    present(word_menu())
-end
-
-actions["lookup-back"] = function() if study then present(word_menu()) end end
-
--- one request explains the word and brings an example along, so
--- showing the example later costs nothing extra
-actions.lookup = function(word)
-    if not study then return end
-    if study.results[word] then present(result_menu(word)); return end
-    if not api.available() then osd("No AI service set up for lookups"); return end
-    local prompt = string.format("A language learner is watching a video and wants to understand one word from a subtitle. "
-        .. "Explain in %s. Reply with exactly these four lines and nothing else:\n"
-        .. "MEANING: what the word means in this sentence, in a few words\n"
-        .. "BASE: its dictionary form, with the article or reading if the language uses one, and the word class\n"
-        .. "EXAMPLE: a new, short, natural sentence using the word, in the same language as the subtitle\n"
-        .. "TRANSLATION: that example sentence in %s", o.native_language, o.native_language)
-    osd("Looking up \"" .. word .. "\"...", 3)
-    api.chat(prompt, "Subtitle (" .. study.language .. "): " .. study.sentence .. "\nWord: " .. word, function(reply)
-        if not study then return end
-        local function field(name) return reply and reply:match(name .. ":%s*([^\r\n]+)") end
-        local meaning = field("MEANING")
-        if not meaning then osd("Lookup failed - no usable answer"); return end
-        study.results[word] = {
-            meaning = meaning,
-            base = field("BASE") or word,
-            example = field("EXAMPLE") or "-",
-            example_meaning = field("TRANSLATION") or "-",
-        }
-        present(result_menu(word))
-    end)
-end
-
-actions["lookup-example"] = function(word)
-    if not study or not study.results[word] then return end
-    study.show_example = true
-    present(result_menu(word), true)
-end
-
--- for languages written without spaces
-actions["lookup-split"] = function()
-    if not study or not api.available() then return end
-    osd("Splitting the line into words...", 3)
-    api.chat("Split the sentence into its words. Reply with one word per line, in order, without punctuation and "
-        .. "without anything else.", study.sentence, function(reply)
-        if not study or not reply then osd("Could not split the line"); return end
-        local words = {}
-        for word in reply:gmatch("[^\r\n]+") do
-            word = word:gsub("^%s+", ""):gsub("%s+$", "")
-            if word ~= "" and #words < 60 then words[#words + 1] = word end
-        end
-        if #words > 1 then study.words = words end
-        present(word_menu())
-    end)
-end
-
-local function source_line()
-    local title = mp.get_property("media-title") or ""
-    local pos = mp.get_property_number("time-pos") or 0
-    return string.format("%s  %d:%02d", title, math.floor(pos / 60), math.floor(pos % 60))
-end
-
-actions["anki-word"] = function(word)
-    local r = study and study.results[word]
-    if not r then return end
-    local context = study.sentence .. (study.other and ("\n" .. study.other) or "")
-    if r.example ~= "-" then context = context .. "\n\n" .. r.example .. "\n" .. r.example_meaning end
-    add_card({ front = r.base, back = r.meaning, context = context, source = source_line(), picture = snapshot() })
-end
-
-actions["anki-sentence"] = function()
-    if not study then return end
-    if not study.other then
-        osd("Pick a translation language first: the card needs both versions of the sentence", 6)
-        return
-    end
-    add_card({ front = study.sentence, back = study.other, source = source_line(), picture = snapshot() })
-end
-
-actions["cards-to"] = function(where)
-    state.flashcards = where
-    save_state()
-    open_menu(true)
-end
-
-actions["anki-deck"] = function(name)
-    state.anki_deck = name
-    save_state()
-    osd("Flashcards go to the Anki deck \"" .. name .. "\"", 3)
-end
-
--- ask Anki for its decks, then show them
-actions["anki-decks"] = function()
-    osd("Asking Anki for its decks...", 3)
-    anki({ { action = "deckNames" } }, function(results)
-        local names = results and results[1]
-        if type(names) == "table" and type(names.result) == "table" then names = names.result end
-        if type(names) ~= "table" then
-            osd("Anki isn't answering. Open Anki, and install AnkiConnect (code 2055492159) if you haven't.", 7)
-            return
-        end
-        local items = { item("lingua-subs", "made for you if it doesn't exist", "anki-deck", "lingua-subs") }
-        table.sort(names)
-        for _, name in ipairs(names) do
-            if name ~= "lingua-subs" then items[#items + 1] = item(name, name == deck() and "active" or nil, "anki-deck", name) end
-        end
-        present({ type = "lingua-subs-decks", title = "Put new flashcards in...", items = items })
-    end)
-end
-
-actions["anki-check"] = function()
-    anki({ { action = "version" } }, function(results)
-        if results then osd("Anki is connected. Cards go to \"" .. deck() .. "\".", 4)
-        else osd("Anki isn't answering. Open Anki, and install AnkiConnect (code 2055492159) if you haven't.", 7) end
-    end)
-end
-
-actions["cards-file"] = function()
-    local path = cards_path()
-    if is_windows and exists(path) then
-        mp.command_native_async({ name = "subprocess", playback_only = false, args = { "explorer", "/select," .. path } }, function() end)
-    else
-        osd(exists(path) and path or ("No cards saved to a file yet. They would go to:\n" .. path), 6)
-    end
-end
-
 mp.register_script_message("lingua-subs", function(name, ...)
     if actions[name] then actions[name](...) end
 end)
@@ -1668,7 +1154,6 @@ bind(o.key_menu, "menu", function() open_menu() end)
 bind(o.key_names, "names", toggle_names)
 bind(o.key_redo_names, "redo-names", redo_names)
 bind(o.key_status, "status", actions.status)
-bind(o.key_lookup, "lookup", actions["lookup-open"])
 bind(o.key_speed_up, "speed-up", function() mp.command("osd-msg add speed 0.25") end)
 bind(o.key_speed_down, "speed-down", function() mp.command("osd-msg add speed -0.25") end)
 bind(o.key_previous_line, "previous-line", function() mp.command("no-osd sub-seek -1") end)
@@ -1710,20 +1195,14 @@ end
 
 local function clean_cache()
     for _, dir in ipairs({ audio_dir, tmp_dir }) do
-        if dir ~= cache then
-            for _, name in ipairs(utils.readdir(dir, "files") or {}) do os.remove(utils.join_path(dir, name)) end
-        end
-    end
-    for _, name in ipairs(utils.readdir(cache, "files") or {}) do
-        if name:match("^request%-%d+%.json$") then os.remove(utils.join_path(cache, name)) end
+        for _, name in ipairs(utils.readdir(dir, "files") or {}) do os.remove(utils.join_path(dir, name)) end
     end
     if not exists(marker) then return end
     for _, name in ipairs(utils.readdir(cache, "files") or {}) do
         local path = utils.join_path(cache, name)
         local info = utils.file_info(path)
         local old = info and info.mtime and os.time() - info.mtime > o.keep_days * 86400
-        local ext = (name:match("%.(%w+)$") or ""):lower()
-        if name:match("%.live%.srt$") or (old and KEPT[ext]) or TEMPORARY[ext] then os.remove(path) end
+        if name:match("%.live%.srt$") or (old and KEPT[name:match("%.(%w+)$") or ""]) then os.remove(path) end
     end
 end
 

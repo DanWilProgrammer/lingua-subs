@@ -25,39 +25,12 @@
 
 ### Translation #############################################################
 # Services and keys live in lingua_subs_providers.conf, not here.
-# Only use services on this computer (Ollama, LM Studio)
-#local_only=no
 #api_rate=10
 #api_temperature=0.3
 # Shown at the top of the language menu
 #favorite_languages=Spanish,Brazilian Portuguese
 # Anything missing from the list
 #extra_languages=Klingon
-
-### Word lookup and flashcards ##############################################
-# Press the lookup key on a line to pick a word and have it explained.
-# Each new word costs one AI request.
-#word_lookup=no
-# Always show the example sentence (otherwise one click reveals it)
-#lookup_examples=no
-# Language the explanations are written in
-#native_language=English
-# Where cards go: anki, file or both. With anki, cards are saved to the
-# file while Anki is closed.
-#flashcards=anki
-# Tab-separated file any flashcard app can import. Empty = Documents.
-#cards_file=
-#card_screenshot=yes
-# Anki needs the AnkiConnect add-on (code 2055492159) and has to be open.
-#anki_url=http://127.0.0.1:8765
-# Created when missing
-#anki_deck=lingua-subs
-# Empty = a "lingua-subs" note type, created when missing. To use your own,
-# name it here together with its front and back fields.
-#anki_note_type=
-#anki_front_field=Front
-#anki_back_field=Back
-#anki_tags=lingua-subs
 
 ### Files ###################################################################
 # Give it a folder of its own: old files in it are deleted after keep_days.
@@ -104,15 +77,11 @@
 # Font used by the dyslexia mode (falls back to your normal font if missing)
 #dyslexia_font=OpenDyslexic
 
-# Where messages appear, % from the top (below uosc's title bar)
-#message_top=12
-
 ### Keys (empty = off) ######################################################
 #key_menu=Alt+g
 #key_names=Alt+n
 #key_redo_names=Ctrl+Alt+n
 #key_status=Alt+i
-#key_lookup=Alt+w
 #key_pause_each_line=Alt+p
 #key_replay_line=Alt+r
 #key_previous_line=Ctrl+LEFT

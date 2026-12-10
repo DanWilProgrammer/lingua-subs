@@ -5,7 +5,7 @@ whole flow: transcription, translation, speakers, looks and the cache.
     pip install lupa
     python3 tests/run.py
 """
-import base64, json, os, re, shutil, sys, tempfile, time
+import json, os, re, shutil, sys, tempfile, time
 
 import lupa.luajit21 as lupa
 
@@ -24,8 +24,6 @@ def check(name, ok, detail=""):
 class Player:
     """One mpv session with the plugin loaded."""
 
-    no_subfolders = False
-
     def __init__(self, home, conf="", providers=True, path=None):
         self.home = home
         self.conf_dir = os.path.join(home, "config")
@@ -33,7 +31,7 @@ class Player:
         os.makedirs(os.path.join(self.conf_dir, "script-opts"), exist_ok=True)
         os.makedirs(os.path.join(self.conf_dir, "scripts", "uosc"), exist_ok=True)
         with open(os.path.join(self.conf_dir, "script-opts", "lingua_subs.conf"), "w") as f:
-            f.write("cache_dir=" + self.cache + "\ncards_file=" + os.path.join(home, "lingua-subs cards.tsv") + "\n" + conf)
+            f.write("cache_dir=" + self.cache + "\n" + conf)
         ppath = os.path.join(self.conf_dir, "script-opts", "lingua_subs_providers.conf")
         if providers and not os.path.exists(ppath):
             with open(ppath, "w") as f:
@@ -41,17 +39,11 @@ class Player:
                         "local | http://localhost:11434/v1 |  | llama\n")
         self.requests = []          # (model, kind)
         self.fail_models = {}       # model -> "daily" | "error" | "network"
-        self.names_reply = "SPEAKER_00 = Maya\nSPEAKER_01 = Theo\nSPEAKER_02 = Theo"
+        self.names_reply = "SPEAKER_00 = Garnt\nSPEAKER_01 = Connor\nSPEAKER_02 = Connor"
         self.review_reply = "none"
         self.whisper = None         # pending whisper callback
         self.whisper_args = None
         self.menus = []
-        self.anki = []              # notes added
-        self.anki_open = True
-        self.anki_decks = ["Standaard", "Spanish::Vocab"]
-        self.anki_models = ["Basis"]
-        self.seen_files = []
-        self.unlocks = 0
         self.L = lupa.LuaRuntime(unpack_returned_tuples=True)
         g = self.L.globals()
         g.py = self
@@ -100,8 +92,6 @@ class Player:
         return self.L.table_from(sorted(n for n in os.listdir(d) if os.path.isfile(os.path.join(d, n))))
 
     def mkdir(self, d):
-        if self.no_subfolders and os.path.basename(d) in ("audio", "tmp"):
-            return
         os.makedirs(d, exist_ok=True)
 
     def menu(self, kind, js):
@@ -111,16 +101,11 @@ class Player:
         args = [args[i] for i in range(1, len(args) + 1)]
         exe = os.path.basename(args[0])
         if exe == "curl":
-            files = [a[1:] for a in args if a.startswith("@")]
-            body = json.load(open(files[0], encoding="utf-8"))
-            headers = [open(f).read().strip() for f in files[1:]]
-            self.seen_files += files
-            if "action" in body:
-                return cb(True, self.to_lua(self.anki_answer(body)))
+            body = json.load(open([a for a in args if a.startswith("@")][0][1:], encoding="utf-8"))
             model = body["model"]
             system, user = body["messages"][0]["content"], body["messages"][1]["content"]
-            kind = "lookup" if "MEANING:" in system else "split" if "Split the sentence" in system else "names" if "Identify every speaker" in system else "review" if "numbered transcript" in system else "translate"
-            self.requests.append((model, kind, body, headers, args))
+            kind = "names" if "Identify every speaker" in system else "review" if "numbered transcript" in system else "translate"
+            self.requests.append((model, kind, body, [a for a in args if a.startswith("Authorization")]))
             mode = self.fail_models.get(model)
             if mode == "network":
                 return cb(True, self.to_lua({"status": 6, "stderr": "could not resolve host"}))
@@ -128,11 +113,7 @@ class Player:
                 return cb(True, self.to_lua({"status": 0, "stdout": '{"error":{"code":429,"message":"quota exceeded per day"}}'}))
             if mode == "error":
                 return cb(True, self.to_lua({"status": 0, "stdout": '{"error":{"message":"model not found"}}'}))
-            if kind == "lookup":
-                text = "MEANING: the first letter\nBASE: xalpha (noun)\nEXAMPLE: xalpha xis xgood.\nTRANSLATION: Alpha is good."
-            elif kind == "split":
-                text = "今日\nは\nいい\n天気"
-            elif kind == "names":
+            if kind == "names":
                 text = self.names_reply
             elif kind == "review":
                 text = self.review_reply
@@ -150,55 +131,10 @@ class Player:
             out = [a for a in args if "%(ext)s" in a][0].replace("%(ext)s", "webm")
             open(out, "w").write("audio")
             return cb(True, self.to_lua({"status": 0, "stdout": out + "\n"}))
-        if exe == "powershell":
-            script = args[-1]
-            self.unlocks += 1
-            blobs = re.findall(r"'([A-Za-z0-9+/=]+)'", script.split("@(", 1)[1].split(")", 1)[0])
-            out = "\n".join(base64.b64encode(base64.b64decode(b)[4:]).decode() for b in blobs)
-            return cb(True, self.to_lua({"status": 0, "stdout": out + "\n"}))
-        if exe == "explorer":
-            return cb(True, self.to_lua({"status": 0}))
         if exe.startswith("faster-whisper"):
             self.whisper, self.whisper_args = cb, args
             return
         raise AssertionError("unexpected program " + exe)
-
-    def anki_answer(self, body):
-        """A small AnkiConnect: decks and note types must exist before adding."""
-        if not self.anki_open:
-            return {"status": 7, "stderr": "Failed to connect to 127.0.0.1 port 8765"}
-        results = []
-        for call in body["params"]["actions"]:
-            action, params = call["action"], call.get("params", {})
-            if action == "createDeck":
-                if params["deck"] not in self.anki_decks:
-                    self.anki_decks.append(params["deck"])
-                results.append({"result": 1, "error": None})
-            elif action == "createModel":
-                if params["modelName"] in self.anki_models:
-                    results.append({"result": None, "error": "Model name already exists"})
-                else:
-                    self.anki_models.append(params["modelName"])
-                    self.note_type = params
-                    results.append({"result": {}, "error": None})
-            elif action == "addNote":
-                note = params["note"]
-                if note["deckName"] not in self.anki_decks:
-                    results.append({"result": None, "error": "deck was not found: " + note["deckName"]})
-                elif note["modelName"] not in self.anki_models:
-                    results.append({"result": None, "error": "model was not found: " + note["modelName"]})
-                elif any(n["fields"] == note["fields"] for n in self.anki):
-                    results.append({"result": None, "error": "cannot create note because it is a duplicate"})
-                else:
-                    for pic in note.get("picture", []):
-                        pic["existed"] = os.path.exists(pic["path"])
-                    self.anki.append(note)
-                    results.append({"result": 1, "error": None})
-            elif action == "deckNames":
-                results.append({"result": list(self.anki_decks), "error": None})
-            elif action == "version":
-                results.append({"result": 6, "error": None})
-        return {"status": 0, "stdout": json.dumps({"result": results, "error": None})}
 
     # ---- driving the session ----
     def lua(self, code):
@@ -293,19 +229,11 @@ mp = {
     commandv = function(cmd, a, b, c)
         if cmd == "sub-add" then tracks[#tracks + 1] = { id = next_id, file = a, title = c }; if b == "select" then sid = next_id end; next_id = next_id + 1
         elseif cmd == "sub-remove" then for i, t in ipairs(tracks) do if t.id == a then table.remove(tracks, i); break end end; if sid == a then sid = nil end
-        elseif cmd == "script-message-to" and a == "uosc" then py.menu(b, c)
-        elseif cmd == "screenshot-to-file" then local f = io.open(a, "wb"); f:write("jpeg"); f:close() end
+        elseif cmd == "script-message-to" and a == "uosc" then py.menu(b, c) end
     end,
     command = function() end,
     osd_message = function(s) osd[#osd + 1] = s end,
-    create_osd_overlay = function()
-        local ov = {}
-        function ov:update()
-            if self.data ~= "" then osd[#osd + 1] = (self.data:gsub("{[^}]*}", ""):gsub("\\N", "\n")) end
-        end
-        return ov
-    end,
-    add_timeout = function(s, fn) local t = { at = clock + s, fn = fn }; t.kill = function() t.dead = true end; timers[#timers + 1] = t; return t end,
+    add_timeout = function(s, fn) timers[#timers + 1] = { at = clock + s, fn = fn } end,
     add_periodic_timer = function() return { kill = function() end, resume = function() end } end,
     add_forced_key_binding = function(key, name, fn) bindings[name] = fn end,
     register_event = function(n, fn) events[n] = events[n] or {}; table.insert(events[n], fn) end,
@@ -319,7 +247,7 @@ function run_timers(span)
         table.sort(timers, function(a, b) return a.at < b.at end)
         local t = timers[1]
         if not t or t.at > stop then break end
-        table.remove(timers, 1); clock = math.max(clock, t.at); if not t.dead then t.fn() end
+        table.remove(timers, 1); clock = math.max(clock, t.at); t.fn()
     end
     clock = stop
 end
@@ -359,21 +287,18 @@ def test_stream_with_translation():
     live_requests = p.count("translate")
     check("live phase batches lines instead of one request per 20", live_requests == 1, live_requests)
     check("not marked complete while Whisper runs", not os.path.exists(os.path.join(p.cache, VIDEO + ".Dutch.done")))
-    check("no percentage while the total is still growing", not any("%" in o for o in p.osd()) and any("lines so far" in o for o in p.osd()), p.osd()[-3:])
     p.finish_whisper(final_cues())
     d = p.lines("Dutch")
     check("all 45 lines present", len(d) == 45, len(d))
     check("every line translated with the original underneath", all("\\N" in x and "xalpha" in x or "\\N" in x for x in d) and "xalpha x0" in d[0], d[0])
     check("punctuation-corrected original is used", d[0].endswith("Alpha 0 bravo delta foxtrot!"), d[0])
-    check("names shown, also on lines translated live", "Maya:" in d[0] and "Theo:" in d[1] and "Theo:" in d[2], d[:3])
+    check("names shown, also on lines translated live", "Garnt:" in d[0] and "Connor:" in d[1] and "Connor:" in d[2], d[:3])
     c = [re.search(r"\\c&H(\w+)&", x).group(1) for x in d[:3]]
     check("two labels with the same name share a colour", c[1] == c[2] and c[0] != c[1], c)
     check("marked complete at the end", os.path.exists(os.path.join(p.cache, VIDEO + ".Dutch.done")))
     check("audio deleted after transcription", os.listdir(os.path.join(p.cache, "audio")) == [], os.listdir(os.path.join(p.cache, "audio")))
     check("few requests: 2 translations (live lines reused) + 1 for names", (p.count("translate"), p.count("names")) == (2, 1), (p.count("translate"), p.count("names")))
-    check("request sent with key and model in priority order", p.requests[0][0] == "model-a" and p.requests[0][3] == ["Authorization: Bearer k1"], p.requests[0][:4])
-    check("the key never appears on curl's command line (mpv logs it)", not any("k1" in a for r in p.requests for a in r[4]), p.requests[0][4])
-    check("request and key files are deleted once the request is done", p.seen_files and not any(os.path.exists(f) for f in p.seen_files), [f for f in p.seen_files if os.path.exists(f)][:3])
+    check("request sent with key and model in priority order", p.requests[0][0] == "model-a" and p.requests[0][3] == ["Authorization: Bearer k1"], p.requests[0][:2])
     return p
 
 
@@ -382,18 +307,18 @@ def test_saved_and_toggles(p):
     before = len(p.requests)
     q = Player(p.home)
     q.lua('fire("file-loaded")'); q.run()
-    check("saved translation loads by itself", q.tracks() == "Dutch + original*" and "Maya:" in q.lines("Dutch")[0], q.tracks())
+    check("saved translation loads by itself", q.tracks() == "Dutch + original*" and "Garnt:" in q.lines("Dutch")[0], q.tracks())
     q.key("names")
-    check("names key hides names without a request", "Maya:" not in q.ass("Dutch") and len(q.requests) == 0, q.osd()[-1])
+    check("names key hides names without a request", "Garnt:" not in q.ass("Dutch") and len(q.requests) == 0, q.osd()[-1])
     q.key("names")
-    check("names key shows them again", "Maya:" in q.lines("Dutch")[0] and q.osd()[-1] == "Speaker names: ON - Maya, Theo", q.osd()[-1])
+    check("names key shows them again", "Garnt:" in q.lines("Dutch")[0] and q.osd()[-1] == "Speaker names: ON - Garnt, Connor", q.osd()[-1])
     q.lua("time_pos = 2.5")
     q.action("fix", "SPEAKER_00")
     d = q.lines("Dutch")
-    check("fix: the line on screen moves to the chosen speaker", "Maya:" in d[1] and "Theo:" in d[2], d[1][:60])
+    check("fix: the line on screen moves to the chosen speaker", "Garnt:" in d[1] and "Connor:" in d[2], d[1][:60])
     q.review_reply = "3 = SPEAKER_00\n99 = SPEAKER_01"
     q.action("review")
-    check("AI review corrects flagged lines only", "Maya:" in q.lines("Dutch")[2] and "Theo:" in q.lines("Dutch")[4] and q.count("review") == 1, q.osd()[-1])
+    check("AI review corrects flagged lines only", "Garnt:" in q.lines("Dutch")[2] and "Connor:" in q.lines("Dutch")[4] and q.count("review") == 1, q.osd()[-1])
     q.review_reply = "\n".join(f"{i} = SPEAKER_00" for i in range(1, 40))
     q.action("review")
     check("AI review that rewrites everything is refused", "nothing applied" in q.osd()[-1], q.osd()[-1])
@@ -414,37 +339,19 @@ def test_looks(p):
     check("colour-blind mode uses the Okabe-Ito palette", "\\c&H42E4F0&" in a and a != base, a[600:800])
     q.action("mode", "colorblind")
     q.action("mode", "dyslexia")
-    check("dyslexia mode without the font file: hint to run the installer", "run the installer again" in q.osd()[-1], q.osd()[-1])
     style = [l for l in q.ass("Dutch").splitlines() if l.startswith("Style:")][0].split(",")
     check("dyslexia mode: font, spacing and box", style[1] == "OpenDyslexic" and style[13] == "2" and style[15] == "3", style)
     q.action("mode", "high_contrast")
     style = [l for l in q.ass("Dutch").splitlines() if l.startswith("Style:")][0].split(",")
     check("modes combine (dyslexia + high contrast)", style[1] == "OpenDyslexic" and style[5] == "&H00000000" and style[7] == "-1", style)
     q.action("mode", "dyslexia"); q.action("mode", "high_contrast")
-    os.makedirs(os.path.join(q.conf_dir, "fonts"), exist_ok=True)
-    open(os.path.join(q.conf_dir, "fonts", "OpenDyslexic-Regular.otf"), "w").write("OTTO")
-    q.action("mode", "dyslexia")
-    check("with the font in mpv's fonts folder: no hint", q.osd()[-1] == "Dyslexia friendly: on", q.osd()[-1])
-    q.action("mode", "dyslexia")
     q.action("mode", "large_text")
     style = [l for l in q.ass("Dutch").splitlines() if l.startswith("Style:")][0].split(",")
     check("large text scales the font", style[2] == "76", style[2])
     q.action("mode", "large_text")
     check("turning modes off restores the look", q.ass("Dutch") == base)
-    q.key("menu")
-    settings = [i for i in q.menus[-1][1]["items"] if i["title"] == "Settings & accessibility"][0]
-    colours = [i for i in settings["items"] if i["title"] == "Speaker colours"][0]
-    slots = [(i["title"], i.get("hint")) for i in colours["items"]]
-    check("colour menu names who has each colour", ("Maya", "White") in slots and ("Theo", "Yellow") in slots and ("Speaker 3", "Sky blue") in slots, slots)
-    q.action("speaker-colour", "2", "#FF6B6B")
-    check("picking a colour recolours that speaker only", "Theo:" in q.lines("Dutch")[4] and "\\c&H6B6BFF&" in q.lines("Dutch")[4] and "\\c&HFFFFFF&" in q.lines("Dutch")[0], q.lines("Dutch")[4][:60])
-    q.action("speaker-colour", "6", "#C8F56E")
-    saved = json.load(open(os.path.join(q.conf_dir, "script-opts", "lingua_subs_state.json")))["overrides"]["speaker_colors"]
-    check("a slot beyond the palette extends it", saved == "#FFFFFF,#FF6B6B,#7FD2FF,#B4FFB4,#FFFFFF,#C8F56E", saved)
-    q.action("speaker-colour", "0", "")
-    check("original colours come back", q.ass("Dutch") == base)
     q.action("theme", "cinema")
-    check("theme applies (cinema: translation only, no names)", "\\N" not in "".join(q.lines("Dutch")) and "Maya:" not in q.ass("Dutch") and ",Georgia," in q.ass("Dutch"))
+    check("theme applies (cinema: translation only, no names)", "\\N" not in "".join(q.lines("Dutch")) and "Garnt:" not in q.ass("Dutch") and ",Georgia," in q.ass("Dutch"))
     q.action("set", "position", "top")
     style = [l for l in q.ass("Dutch").splitlines() if l.startswith("Style:")][0].split(",")
     check("position top", style[18] == "8", style[18])
@@ -473,8 +380,6 @@ def test_resume_and_quota():
     p.finish_whisper(final_cues(200))
     p.fail_models = {"model-a": "daily"}
     p.action("start", "Spanish")
-    pct = [int(re.search(r"(\d+)%", o).group(1)) for o in p.osd() if "Translating to Spanish:" in o]
-    check("percentage only goes up", len(pct) >= 2 and pct == sorted(pct), pct)
     used = {r[0] for r in p.requests if r[1] == "translate"}
     check("daily limit: falls through to the next model", "model-b" in used and len(p.lines("Spanish")) == 200 and os.path.exists(os.path.join(p.cache, VIDEO + ".Spanish.done")), used)
     quota = open(os.path.join(p.conf_dir, "script-opts", "lingua_subs_quota.txt")).read()
@@ -485,7 +390,7 @@ def test_resume_and_quota():
     q.action("start", "French")
     check("model-a is skipped after a restart", all(r[0] != "model-a" for r in q.requests), [r[0] for r in q.requests])
     check("no model left: paused, not marked complete", not os.path.exists(os.path.join(q.cache, VIDEO + ".French.done")) and any("paused" in o for o in q.osd()), q.osd()[-2:])
-    check("local model is called without a key", [r[3] for r in q.requests if r[0] == "llama"][0] == [])
+    check("local model is called without an Authorization header", [r[3] for r in q.requests if r[0] == "llama"][0] == [])
     r = Player(p.home)
     r.fail_models = {"model-b": "error"}
     r.lua('fire("file-loaded")'); r.run()
@@ -519,120 +424,17 @@ def test_failures_and_local_file():
     q.finish_whisper(final_cues(6, labels=False))
     check("retry result is shown", len(q.lines()) == 6 and q.tracks() == "Original*", q.tracks())
 
-    for name in ("req-3.json", "-old.webm"):
-        open(os.path.join(q.cache, name), "w").write("x")
     old = time.time() - 6 * 86400
     stale = os.path.join(q.cache, "old.srt")
     open(stale, "w").write("x"); os.utime(stale, (old, old))
     Player(q.home)
     check("cache: files older than keep_days are removed", not os.path.exists(stale) and os.path.exists(os.path.join(q.cache, VIDEO + ".srt")))
-    check("cache: request bodies and audio from older versions are removed", not any(os.path.exists(os.path.join(q.cache, n)) for n in ("req-3.json", "-old.webm")))
     mine = fresh_home()
     os.makedirs(os.path.join(mine, "cache"))
     keep = os.path.join(mine, "cache", "holiday.srt")
     open(keep, "w").write("x"); os.utime(keep, (old, old))
     Player(mine)
     check("cache: a folder that already existed is never cleaned by age", os.path.exists(keep))
-
-
-def test_lookup_and_anki(p):
-    print("word lookup and Anki")
-    q = Player(p.home)
-    q.lua('fire("file-loaded")'); q.run()
-    q.lua("time_pos = 0.5")
-    q.key("lookup")
-    check("off by default: the key only explains how to switch it on", "Word lookup is off" in q.osd()[-1] and len(q.requests) == 0, q.osd()[-1])
-    q.action("toggle", "lookup")
-    q.key("lookup")
-    kind, menu = q.menus[-1]
-    titles = [i["title"] for i in menu["items"]]
-    check("lists the words of the translated line", titles[:5] == ["xalpha", "x0", "xbravo", "xdelta", "xfoxtrot"] and menu["title"].startswith("xalpha x0"), titles)
-    q.action("lookup", "xalpha")
-    kind, menu = q.menus[-1]
-    titles = [i["title"] for i in menu["items"]]
-    check("one request explains the word", q.count("lookup") == 1 and titles[0] == "the first letter" and titles[1] == "xalpha (noun)" and "Show an example sentence" in titles, titles)
-    check("the request carries the sentence for context", "xalpha x0 xbravo" in q.requests[-1][2]["messages"][1]["content"] and "Dutch" in q.requests[-1][2]["messages"][1]["content"])
-    q.action("lookup-example", "xalpha")
-    titles = [i["title"] for i in q.menus[-1][1]["items"]]
-    check("example sentence appears without another request", "xalpha xis xgood." in titles and "Alpha is good." in titles and q.count("lookup") == 1, titles)
-    q.action("lookup", "xalpha")
-    check("looking the same word up again is free", q.count("lookup") == 1)
-    q.action("anki-word", "xalpha")
-    note = q.anki[-1] if q.anki else {}
-    check("Anki: deck and note type are created when missing (any Anki language)",
-          "lingua-subs" in q.anki_decks and "lingua-subs" in q.anki_models and note.get("deckName") == "lingua-subs", (q.anki_decks, q.anki_models, q.osd()[-1]))
-    f = note.get("fields", {})
-    check("word card: dictionary form, meaning, sentence + example as context",
-          f.get("Front") == "xalpha (noun)" and f.get("Back") == "the first letter" and "xalpha x0 xbravo" in f.get("Context", "")
-          and "Alpha is good." in f.get("Context", "") and note.get("tags") == ["lingua-subs"], note)
-    pic = (note.get("picture") or [{}])[0]
-    check("card carries a screenshot of the scene, deleted afterwards", pic.get("existed") and not os.path.exists(pic["path"]) and pic.get("fields") == ["Picture"], pic)
-    check("success is reported", "Added to Anki (lingua-subs)" in q.osd()[-1], q.osd()[-1])
-    q.action("anki-sentence")
-    f = q.anki[-1]["fields"]
-    check("sentence card: translation on the front, original on the back", f["Front"].startswith("xalpha x0") and f["Back"].startswith("Alpha 0 bravo"), f)
-    q.action("anki-sentence")
-    check("adding it twice says it is already there", q.osd()[-1] == "Already in Anki", q.osd()[-1])
-    q.anki_open = False
-    q.action("anki-word", "xalpha")
-    cards = os.path.join(q.home, "lingua-subs cards.tsv")
-    text = open(cards, encoding="utf-8-sig", newline="").read() if os.path.exists(cards) else ""
-    check("Anki closed: the card is saved to the cards file instead", text.startswith("xalpha (noun)\tthe first letter\t") and "saved to" in q.osd()[-1], (text[:80], q.osd()[-1]))
-    check("cards file is one card per line, tabs between columns", text.count("\r\n") == 1 and text.split("\r\n")[0].count("\t") == 3, repr(text[:200]))
-    leftovers = [n for n in os.listdir(os.path.join(q.cache, "tmp")) if n.startswith("card-")]
-    check("no screenshots left behind", leftovers == [], leftovers)
-    q.action("cards-to", "file")
-    q.action("anki-sentence")
-    check("file-only mode needs no Anki and takes no screenshot", open(cards, encoding="utf-8-sig", newline="").read().count("\r\n") == 2 and "Card saved to" in q.osd()[-1], q.osd()[-1])
-    q.action("cards-to", "anki")
-    q.anki_open = True
-    q.action("anki-decks")
-    kind, menu = q.menus[-1]
-    titles = [i["title"] for i in menu["items"]]
-    check("deck picker lists Anki's decks", titles[:1] == ["lingua-subs"] and "Spanish::Vocab" in titles and "Standaard" in titles, titles)
-    q.action("anki-deck", "Spanish::Vocab")
-    q.lua("time_pos = 4.5")
-    q.key("lookup")
-    q.action("lookup", "xcharlie")
-    q.action("anki-word", "xcharlie")
-    check("chosen deck is used", q.anki[-1]["deckName"] == "Spanish::Vocab", q.anki[-1]["deckName"])
-    r = Player(p.home)
-    r.key("menu")
-    check("the switch is remembered and the menu offers lookup", any(i["title"] == "Look up a word in this line" for i in r.menus[-1][1]["items"]))
-
-
-def test_encrypted_keys():
-    print("encrypted keys")
-    home = fresh_home()
-    os.makedirs(os.path.join(home, "config", "script-opts"))
-    blob = base64.b64encode(b"\x01\x02\x03\x04" + b"secret-key-123").decode()
-    with open(os.path.join(home, "config", "script-opts", "lingua_subs_providers.conf"), "w") as f:
-        f.write(f"first | https://one.example/v1 | dpapi:{blob} | model-a\n")
-    p = Player(home)
-    check("no unlocking until something needs translating", p.unlocks == 0)
-    p.action("start", "Dutch")
-    p.finish_whisper(final_cues(10))
-    check("keys are unlocked once and used", p.unlocks == 1 and p.requests and p.requests[0][3] == ["Authorization: Bearer secret-key-123"], (p.unlocks, p.requests[:1]))
-    check("the unlocked key is never on a command line", not any("secret-key-123" in a for r in p.requests for a in r[4]))
-    local = Player(fresh_home(), conf="local_only=yes\n")
-    local.action("start", "Dutch")
-    local.finish_whisper(final_cues(5))
-    check("local-only mode sends nothing to online services", {r[0] for r in local.requests} == {"llama"}, {r[0] for r in local.requests})
-
-
-def test_no_subfolders():
-    print("subfolders cannot be created")
-    Player.no_subfolders = True
-    try:
-        p = Player(fresh_home())
-        p.action("start", "Dutch")
-        p.finish_whisper(final_cues(10))
-        check("still transcribes and translates", "xalpha" in p.ass("Dutch") and "Maya:" in p.ass("Dutch"), p.osd()[-3:])
-        Player(p.home)
-        left = sorted(os.listdir(p.cache))
-        check("cleanup keeps the transcript and removes request files", VIDEO + ".srt" in left and not any(n.startswith("request-") for n in left), left)
-    finally:
-        Player.no_subfolders = False
 
 
 def test_tidy():
@@ -643,7 +445,7 @@ def test_tidy():
                       (4.1, 6, "[SPEAKER_00]: then to bed."), (7, 8, "[SPEAKER_01]: 2024"), (9, 10, "[SPEAKER_01]: ")])
     d = [re.sub(r"{[^}]*}", "", x) for x in p.lines()]
     check("dangling sentence start moves on, fragments join, empty cue dropped",
-          d == ["Maya: I really like that.", "Maya: I'm going home now and then to bed.", "Theo: 2024"], d)
+          d == ["Garnt: I really like that.", "Garnt: I'm going home now and then to bed.", "Connor: 2024"], d)
 
 
 if __name__ == "__main__":
@@ -651,11 +453,8 @@ if __name__ == "__main__":
     p = test_stream_with_translation()
     test_saved_and_toggles(p)
     test_looks(p)
-    test_lookup_and_anki(p)
     test_resume_and_quota()
     test_failures_and_local_file()
-    test_encrypted_keys()
-    test_no_subfolders()
     test_tidy()
     print()
     print("ALL PASSED" if not failures else f"{len(failures)} FAILED: " + "; ".join(failures))

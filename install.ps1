@@ -1,7 +1,7 @@
 # lingua-subs installer for Windows (mpv and mpv.net).
 #
 #   From a downloaded copy:   powershell -ExecutionPolicy Bypass -File install.ps1
-#   Straight from GitHub:     irm https://raw.githubusercontent.com/DanWilProgrammer/lingua-subs/main/install.ps1 | iex
+#   Straight from GitHub:     irm https://raw.githubusercontent.com/OWNER/lingua-subs/main/install.ps1 | iex
 #
 # Safe to run again: it updates the script and leaves your settings alone.
 
@@ -11,11 +11,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-# Windows PowerShell 5.1 still offers old TLS versions that GitHub refuses,
-# and its progress bar makes downloads many times slower.
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$ProgressPreference = "SilentlyContinue"
-$Repo = "DanWilProgrammer/lingua-subs"
+$Repo = "OWNER/lingua-subs"
 
 function Say($text, $color = "Gray") { Write-Host $text -ForegroundColor $color }
 function Ask($question, $default = "") {
@@ -26,38 +22,6 @@ function Ask($question, $default = "") {
     return $answer.Trim()
 }
 function Yes($question, $default = "y") { return (Ask "$question (y/n)" $default) -match '^[yYjJ]' }
-
-# Keys are stored encrypted with Windows DPAPI: only this Windows account
-# on this computer can read them back, so a copied or synced config
-# folder leaks nothing. mpv unlocks them with the same call the check
-# below makes.
-try { Add-Type -AssemblyName System.Security -ErrorAction Stop } catch { }
-function Protect-Key($key) {
-    if ($key -eq "" -or $key.StartsWith("dpapi:")) { return $key }
-    $bytes = [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($key), $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
-    return "dpapi:" + [Convert]::ToBase64String($bytes)
-}
-function Test-Unlock($protected) {
-    $blob = $protected.Substring(6)
-    $script = "Add-Type -AssemblyName System.Security; foreach(`$b in @('$blob')){ [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String(`$b), `$null, 'CurrentUser')) }"
-    try {
-        $out = & powershell -NoProfile -NonInteractive -Command $script 2>$null
-        return [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("$out".Trim()))
-    } catch { return "" }
-}
-function Protect-Line($line) {
-    $parts = $line -split '\|', 4
-    if ($line -match '^\s*#' -or $parts.Count -lt 4) { return $line }
-    $key = $parts[2].Trim()
-    if ($key -eq "" -or $key.StartsWith("dpapi:")) { return $line }
-    $locked = ""
-    try { $locked = Protect-Key $key } catch { }
-    if ($locked -eq "" -or (Test-Unlock $locked) -ne $key) {
-        Say "Could not encrypt the key for $($parts[0].Trim()) on this PC - it stays readable in the file." "Yellow"
-        return $line
-    }
-    return "$($parts[0].Trim()) | $($parts[1].Trim()) | $locked | $($parts[3].Trim())"
-}
 
 # ---------------------------------------------------------------- where is mpv
 
@@ -110,7 +74,6 @@ $conf = Join-Path $opts "lingua_subs.conf"
 $cacheDir = ""
 $imported = @()
 
-$oldKeyFiles = @()
 $oldScript = Join-Path $scripts "sub-fastwhisper.lua"
 if (Test-Path $oldScript) {
     Say ""
@@ -150,7 +113,6 @@ if (Test-Path $oldScript) {
                 }
             }
             Say "Imported $($imported.Count) translation service(s) with their models." "Green"
-            $oldKeyFiles = @($oldConf, $oldProviders) | Where-Object { Test-Path $_ }
         }
     }
 }
@@ -253,8 +215,8 @@ $lines = @($imported)
 if (-not $SkipServices -and ($imported.Count -eq 0) -and (Test-Path $providers)) {
     Say ""
     Say "Translation services are already set up ($providers)."
-    $lines = @(Get-Content $providers | Where-Object { $_ -notmatch '^\s*#' -and $_.Trim() })
     if (-not (Yes "Add another one?" "n")) { $SkipServices = $true }
+    else { $lines = @(Get-Content $providers | Where-Object { $_ -notmatch '^\s*#' -and $_.Trim() }) }
 }
 
 if (-not $SkipServices) {
@@ -307,57 +269,16 @@ if (-not $SkipServices) {
 }
 
 if ($lines.Count -gt 0) {
-    $before = @($lines | Where-Object { ($_ -split '\|', 4)[2] -match 'dpapi:' }).Count
-    $lines = @($lines | ForEach-Object { Protect-Line $_ })
-    $after = @($lines | Where-Object { ($_ -split '\|', 4)[2] -match 'dpapi:' }).Count
-    if ($after -gt $before) { Say "Encrypted $($after - $before) API key(s): they only work for your Windows account on this PC." "Green" }
     $header = @(
         "# Translation services, tried from top to bottom, models from left to right.",
         "#   name | base address | api key | model, model, ...",
-        "# Keys starting with dpapi: are encrypted for your Windows account. To change one,",
-        "# run the installer again or paste the plain key over it (it gets encrypted next run).",
-        "# Keep this file to yourself anyway."
+        "# Keep this file to yourself: it holds your keys."
     )
     Set-Content $providers ($header + $lines) -Encoding ascii
     Say "Saved $($lines.Count) service(s) to $providers" "Green"
 } elseif (-not (Test-Path $providers)) {
     Say "No translation service set up. Subtitles in the original language still work;" "Yellow"
     Say "run this installer again any time to add one." "Yellow"
-}
-
-# ---------------------------------------------------------------- dyslexia font
-
-# mpv's subtitle renderer loads every font in mpv's own fonts folder, so the
-# font works there without installing it for all of Windows or admin rights.
-$fontDir = Join-Path $ConfigDir "fonts"
-$fontFound = [bool](Get-ChildItem $fontDir -Filter "OpenDyslexic*" -ErrorAction SilentlyContinue)
-foreach ($hive in "HKLM", "HKCU") {
-    $fonts = Get-ItemProperty "${hive}:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts" -ErrorAction SilentlyContinue
-    if ($fonts -and ($fonts.PSObject.Properties.Name -match 'OpenDyslexic')) { $fontFound = $true }
-}
-if (-not $fontFound) {
-    Say ""
-    Say "The dyslexia-friendly mode uses OpenDyslexic, a free font designed for readers"
-    Say "with dyslexia (SIL Open Font License, about 360 KB). It is not installed yet."
-    if (Yes "Install it for mpv?" "n") {
-        New-Item -ItemType Directory -Force -Path $fontDir | Out-Null
-        $base = "https://raw.githubusercontent.com/antijingoist/opendyslexic/main/compiled"
-        foreach ($name in "OpenDyslexic-Regular.otf", "OpenDyslexic-Bold.otf") {
-            $target = Join-Path $fontDir $name
-            try {
-                Invoke-WebRequest "$base/$name" -OutFile $target -UseBasicParsing
-                # every OpenType font of this kind starts with "OTTO"
-                if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($target), 0, 4) -ne "OTTO") { Remove-Item $target -Force }
-            } catch {
-                if (Test-Path $target) { Remove-Item $target -Force }
-            }
-        }
-        if (Test-Path (Join-Path $fontDir "OpenDyslexic-Regular.otf")) {
-            Say "OpenDyslexic installed for mpv. Turn the mode on under Alt+G > Settings & accessibility." "Green"
-        } else {
-            Say "Could not download the font. Get it from https://opendyslexic.org and put the .otf files in $fontDir" "Yellow"
-        }
-    }
 }
 
 # ---------------------------------------------------------------- settings file
@@ -378,44 +299,6 @@ if (-not (Test-Path $conf)) {
     Say "Kept your existing settings ($conf)."
 }
 
-# ---------------------------------------------------------------- privacy clean-up
-
-# Only offered once the keys live in the new file, so nothing is lost.
-if (Test-Path $providers) {
-    $oldKeyFiles = @(@((Join-Path $opts "sub_fastwhisper.conf"), (Join-Path $opts "translate-providers.conf")) | Where-Object { Test-Path $_ })
-}
-if ($oldKeyFiles.Count -gt 0) {
-    Say ""
-    Say "Your old settings files still hold your API keys in plain text:" "Yellow"
-    $oldKeyFiles | ForEach-Object { Say "  $_" }
-    if (Yes "Delete them? lingua-subs no longer uses them") {
-        $oldKeyFiles | ForEach-Object { Remove-Item $_ -Force }
-        foreach ($name in "translate-exhausted.txt", "hotkeys-last-language.txt", "ytdlp-updated.txt") {
-            $path = Join-Path $opts $name
-            if (Test-Path $path) { Remove-Item $path -Force }
-        }
-        Say "Deleted." "Green"
-    }
-}
-
-# A debug log records everything mpv does, including file names, and with
-# older scripts the API keys they passed to curl.
-$mpvConf = Join-Path $ConfigDir "mpv.conf"
-if (Test-Path $mpvConf) {
-    $logLine = Get-Content $mpvConf | Where-Object { $_ -match '^\s*log-file\s*=' } | Select-Object -First 1
-    if ($logLine) {
-        $logPath = ($logLine -replace '^\s*log-file\s*=\s*', '').Trim().Trim('"')
-        Say ""
-        Say "mpv is writing a full debug log to $logPath" "Yellow"
-        Say "It lists everything you watch and may contain API keys from older scripts."
-        if (Yes "Switch the log off and delete it?") {
-            $kept = Get-Content $mpvConf | Where-Object { $_ -notmatch '^\s*log-file\s*=' }
-            [IO.File]::WriteAllLines($mpvConf, [string[]]@($kept))
-            if (Test-Path $logPath) { Remove-Item $logPath -Force -ErrorAction SilentlyContinue }
-            Say "Log switched off." "Green"
-        }
-    }
-}
-
 Say ""
 Say "Done. Restart mpv, open a video and press Alt+G." "Cyan"
+Say "For the dyslexia mode, install the free OpenDyslexic font from https://opendyslexic.org"

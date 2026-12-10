@@ -166,10 +166,8 @@ local function ass_time(t)
         math.floor(cs / 100) % 60, cs % 100)
 end
 
--- Text from the AI or a transcript must never act as formatting:
--- braces start style tags and a backslash starts \N-style escapes.
 local function clean(text)
-    return (text:gsub("[\r\n]+", " "):gsub("{", "("):gsub("}", ")"):gsub("\\", "/"))
+    return (text:gsub("[\r\n]+", " "):gsub("{", "("):gsub("}", ")"))
 end
 
 local function char_count(text)
@@ -222,7 +220,7 @@ function M.render(cues, names, look)
             .. "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, "
             .. "MarginL, MarginR, MarginV, Encoding",
         string.format("Style: Default,%s,%d,&H00%s,&H00FFFFFF,&H%s%s,&H80000000,%d,%d,0,0,100,100,%s,0,%d,%s,%s,%d,%d,%d,%d,1",
-            (look.font:gsub("[,\r\n{}\\]", "")), px(look.font_size), bgr(look.text_color),
+            look.font, px(look.font_size), bgr(look.text_color),
             boxed and alpha or "00", bgr(boxed and look.background_color or look.outline_color),
             look.bold and -1 or 0, look.italic and -1 or 0, tostring(look.letter_spacing),
             boxed and 3 or 1, tostring(boxed and px(6) or look.outline * scale), tostring(boxed and 0 or look.shadow),
