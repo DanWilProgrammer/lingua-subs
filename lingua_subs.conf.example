@@ -1,0 +1,121 @@
+# lingua-subs settings. Copy to script-opts/lingua_subs.conf and remove
+# the # in front of anything you want to change.
+
+### Transcription ###########################################################
+# Path to faster-whisper-xxl (https://github.com/Purfview/whisper-standalone-win)
+#whisper_path=~~/Faster-Whisper-XXL/faster-whisper-xxl.exe
+# large-v2 is the most accurate; medium or small are faster and fine on CPU
+#model=large-v2
+# cuda (NVIDIA graphics card) or cpu
+#device=cuda
+# Spoken language of the video, e.g. en. Empty = detect it.
+#language=
+#max_line_width=50
+
+### Speakers ################################################################
+#diarize=yes
+# pyannote_v3.1 is fast. reverb_v2 is slower and often better with people
+# talking over each other (personal, non-commercial use only).
+#diarize_model=pyannote_v3.1
+# Set this if you always watch the same kind of video, otherwise use
+# "Detect voices again" in the menu for a single video. 0 = automatic.
+#num_speakers=0
+# Ask the AI for names after transcribing (one request per video)
+#auto_speaker_names=yes
+
+### Translation #############################################################
+# Services and keys live in lingua_subs_providers.conf, not here.
+# Only use services on this computer (Ollama, LM Studio)
+#local_only=no
+#api_rate=10
+#api_temperature=0.3
+# Shown at the top of the language menu
+#favorite_languages=Spanish,Brazilian Portuguese
+# Anything missing from the list
+#extra_languages=Klingon
+
+### Word lookup and flashcards ##############################################
+# Press the lookup key on a line to pick a word and have it explained.
+# Each new word costs one AI request.
+#word_lookup=no
+# Always show the example sentence (otherwise one click reveals it)
+#lookup_examples=no
+# Language the explanations are written in
+#native_language=English
+# Where cards go: anki, file or both. With anki, cards are saved to the
+# file while Anki is closed.
+#flashcards=anki
+# Tab-separated file any flashcard app can import. Empty = Documents.
+#cards_file=
+#card_screenshot=yes
+# Anki needs the AnkiConnect add-on (code 2055492159) and has to be open.
+#anki_url=http://127.0.0.1:8765
+# Created when missing
+#anki_deck=lingua-subs
+# Empty = a "lingua-subs" note type, created when missing. To use your own,
+# name it here together with its front and back fields.
+#anki_note_type=
+#anki_front_field=Front
+#anki_back_field=Back
+#anki_tags=lingua-subs
+
+### Files ###################################################################
+# Give it a folder of its own: old files in it are deleted after keep_days.
+#cache_dir=
+#keep_days=5
+# Show saved subtitles again when a video is reopened
+#auto_load=yes
+#ytdl_path=
+#ytdl_auto_update=no
+
+### Look ####################################################################
+# A theme from lingua-subs/themes or script-opts/lingua-subs-themes
+#theme=
+#font=sans-serif
+#font_size=56
+#bold=no
+#italic=no
+#letter_spacing=0
+#text_scale=1.0
+# bottom or top
+#position=bottom
+#margin_v=45
+#margin_h=40
+#outline=2
+#shadow=1
+#outline_color=#000000
+#background=no
+#background_color=#000000
+#background_opacity=70
+#text_color=#FFFFFF
+#color_speakers=yes
+#speaker_colors=#FFFFFF,#FFE67F,#7FD2FF,#B4FFB4
+#speaker_names=yes
+#label_unknown_speakers=no
+#name_scale=80
+# translation-top, original-top or translation-only
+#layout=translation-top
+#second_font_size=40
+#second_color=#C8C8C8
+#auto_shrink=yes
+#chars_per_line=64
+#min_font_size=36
+#min_duration=0
+# Font used by the dyslexia mode (falls back to your normal font if missing)
+#dyslexia_font=OpenDyslexic
+
+# Where messages appear, % from the top (below uosc's title bar)
+#message_top=12
+
+### Keys (empty = off) ######################################################
+#key_menu=Alt+g
+#key_names=Alt+n
+#key_redo_names=Ctrl+Alt+n
+#key_status=Alt+i
+#key_lookup=Alt+w
+#key_pause_each_line=Alt+p
+#key_replay_line=Alt+r
+#key_previous_line=Ctrl+LEFT
+#key_next_line=Ctrl+RIGHT
+#key_speed_up=+
+#key_speed_down=-

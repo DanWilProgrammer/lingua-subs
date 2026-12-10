@@ -1,0 +1,21 @@
+# never commit personal data
+lingua_subs_providers.conf
+lingua_subs_state.json
+lingua_subs_quota.txt
+sub_fastwhisper.conf
+translate-providers.conf
+*.env
+mpv-log.txt
+*.log
+*.srt
+*.ass
+*.tr
+*.tsv
+*.done
+
+# build and editor leftovers
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+*.zip
