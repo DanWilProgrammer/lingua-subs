@@ -40,6 +40,12 @@ def test_updated_programs():
     check("a failing download updates yt-dlp and tries again", p.ytdl_updates == 1 and p.whisper is not None, (p.ytdl_updates, p.osd()[-2:]))
     p.finish_whisper(final_cues(6))
 
+    b = Player(fresh_home())
+    b.bot_check = True
+    b.action("start", "Dutch")
+    check("YouTube's bot check is explained, not answered with an update", b.ytdl_updates == 0 and b.whisper is None
+          and any("prove it is not a bot" in o for o in b.osd()), (b.ytdl_updates, b.osd()[-1:]))
+
     q = Player(fresh_home())
     q.whisper_refuses = True
     q.action("start", "none")

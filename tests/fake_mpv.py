@@ -98,6 +98,9 @@ class Player:
         self.models_reply = (200, ["model-a", "model-b"])
         self.model_checks = []
         self.ytdl_version, self.ytdl_broken, self.ytdl_updates = "2099.01.01", False, 0
+        # every yt-dlp run; links_expired: the links in mpv's answer no longer
+        # work; bot_check: YouTube wants proof the connection is not a bot
+        self.ytdl_calls, self.links_expired, self.bot_check = [], False, False
         self.whisper_works, self.whisper_refuses, self.has_ffmpeg, self.no_mp3 = True, False, True, False
         self.recording = None
         self.anki_fields = {}
@@ -283,11 +286,18 @@ class Player:
                 self.ytdl_broken = False
                 return self.answer(cb, stdout="Updated yt-dlp to stable@2099.01.01")
             return self.answer(cb, stdout="yt-dlp is up to date")
+        self.ytdl_calls.append(list(args))
         template = [a for a in args if "%(ext)s" in a][0]
-        if "--write-info-json" in args and self.video_info:
-            json.dump(self.video_info, open(template.replace("%(ext)s", "info.json"), "w"))
+        loaded = args[args.index("--load-info-json") + 1] if "--load-info-json" in args else None
+        if "--write-info-json" in args and (loaded or self.video_info):
+            info = json.load(open(loaded)) if loaded else self.video_info
+            json.dump(info, open(template.replace("%(ext)s", "info.json"), "w"))
         if "--skip-download" in args:
             return self.answer(cb)
+        if loaded and self.links_expired:
+            return self.answer(cb, status=1, stderr="ERROR: unable to download video data: HTTP Error 403: Forbidden")
+        if self.bot_check and not loaded:
+            return self.answer(cb, status=1, stderr="ERROR: [youtube] abc: Sign in to confirm you\u2019re not a bot. This helps protect our community.")
         if self.ytdl_broken:
             return self.answer(cb, status=1, stderr="ERROR: [youtube] abc: Signature extraction failed")
         out = template.replace("%(ext)s", "webm")
@@ -462,6 +472,15 @@ class Player:
 
     def prop(self, name):
         return self.L.globals().props[name]
+
+    def mpv_asked_youtube(self, info):
+        """What mpv's yt-dlp hook leaves behind after opening a stream."""
+        answer = self.L.table_from({"status": 0, "stdout": json.dumps(info)})
+        self.L.globals().set_prop("user-data/mpv/ytdl/json-subprocess-result", answer)
+
+    def asked_youtube(self):
+        """yt-dlp runs that went to YouTube itself, not to links it already had."""
+        return [a for a in self.ytdl_calls if "--load-info-json" not in a and "-U" not in a and "--version" not in a]
 
     def set_prop(self, name, value):
         """Change a property the way mpv or another script would, telling

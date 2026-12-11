@@ -20,6 +20,7 @@ Some problems lingua-subs handles on its own, so nothing should break the next t
 - An error in one feature doesn't stop the rest. You see *Something went wrong*, the error shows up in *Check my setup*, and everything else keeps working.
 - When a transcription program stops accepting one of the options, it is run again with only the basic ones.
 - When yt-dlp can't download a video, it updates itself and the download is tried once more. This only works where yt-dlp is the standalone program.
+- The audio of a YouTube video comes from the links mpv got when it opened the video (mpv 0.38 and newer), so YouTube is asked once per video, not twice. Only when those links have run out is it asked again.
 - A withdrawn AI model is replaced by its newest relative from the same service, see [services.md](services.md).
 - A lingua-subs card type in Anki from an older version gets its missing fields and the current design.
 - If mpv fails to write a settings file, lingua-subs writes it itself.
@@ -63,6 +64,11 @@ Your keyring is locked or not running. It normally unlocks when you log in. With
 
 **YouTube videos stop working**
 yt-dlp needs updating often. Run `yt-dlp -U`, or `pipx upgrade yt-dlp`, or update it with your package manager. If your yt-dlp is the standalone download (as with mpv.net), `ytdl_auto_update=yes` updates it once a week.
+
+**"YouTube is refusing this connection for now"**
+YouTube sometimes takes a whole internet connection for a bot, usually after a lot of videos in a short time, and then asks yt-dlp to sign in. mpv can't play YouTube videos then either, and before long FreeTube can't, so no update helps. It usually lifts within a day. Restarting your router helps straight away if your provider gives you a new address. To make it less likely:
+- In FreeTube, switch on *Fetch Feeds from RSS* under Subscription Settings. Refreshing the subscription feed the normal way asks YouTube about every channel; RSS doesn't count against your connection.
+- Add `--sleep-requests 0.75` to yt-dlp's settings file (`%APPDATA%\yt-dlp\config.txt` on Windows, `~/.config/yt-dlp/config` elsewhere). Videos take a few seconds longer to start, and yt-dlp asks YouTube at a more human pace.
 
 **"Anki isn't answering"**
 A short guide opens with *Open Anki* and *Copy the AnkiConnect code*. The card waits meanwhile and goes in once Anki answers.
