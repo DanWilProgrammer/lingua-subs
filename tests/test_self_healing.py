@@ -1,6 +1,6 @@
 """Staying up when something breaks: errors, updated programs, withdrawn
 models, and "Check my setup"."""
-import os
+import os, sys
 
 from fake_mpv import Player, check, fresh_home
 from sample_video import final_cues
@@ -114,8 +114,10 @@ def test_check_my_setup():
     p.ran.clear()
     p.action("doctor")
     box = " ".join(p.panel().split())
+    # Windows looks in more places than PATH, so there it is still started to be sure
+    started = any(os.path.basename(a[0]) == "yt-dlp" for a in p.ran)
     check("a program that is not installed is reported without being started (mpv would log an error)",
-          "yt-dlp is missing" in box and not any(os.path.basename(a[0]) == "yt-dlp" for a in p.ran), [a[0] for a in p.ran])
+          "yt-dlp is missing" in box and (sys.platform == "win32" or not started), [a[0] for a in p.ran])
     p.press("ENTER")
 
     q = Player(fresh_home())

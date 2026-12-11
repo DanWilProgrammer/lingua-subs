@@ -190,6 +190,10 @@ class Player:
         self.ran.append(args)
         self.handle += 1
         exe = re.sub(r"\.exe$", "", os.path.basename(args[0]))
+        if not re.search(r"[/\\]", args[0]) and not os.path.exists(os.path.join(self.path_dir, exe)):
+            # not on PATH: the system cannot start it
+            cb(True, self.to_lua({"status": -1, "error_string": "init"}))
+            return self.handle
         for name, fake in self.programs.items():
             if exe == name or (name.endswith("*") and exe.startswith(name[:-1])):
                 fake(args, cb, command, self.handle)
