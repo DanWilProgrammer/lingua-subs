@@ -1,6 +1,6 @@
 # Working on lingua-subs
 
-This page is for anyone changing the code, including future you. It covers how the pieces fit together, where to make common changes, and how to check that nothing broke.
+This page is for anyone changing the code, including future you. It covers how the pieces fit together, where to make common changes, and how to check that nothing broke. Please keep to the [code of conduct](CODE_OF_CONDUCT.md) in issues and pull requests.
 
 ## What is where
 
