@@ -3,6 +3,8 @@ lingua_subs_providers.conf
 lingua_subs_state.json
 lingua_subs_people.json
 lingua_subs_anki_queue.json
+lingua_subs_retired.txt
+lingua_subs_ytdl_checked.txt
 lingua_subs_usage.txt
 lingua_subs_quota.txt
 sub_fastwhisper.conf

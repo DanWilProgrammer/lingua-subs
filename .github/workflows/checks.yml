@@ -15,29 +15,41 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install lupa
+      # A slow package mirror once held this step for over ten minutes. If
+      # it fails or takes too long, the test in a real player says it was
+      # skipped and everything else still runs.
       - name: mpv, ffmpeg and uosc, for the test in a real player
         if: runner.os == 'Linux'
+        continue-on-error: true
+        timeout-minutes: 6
         run: |
-          sudo apt-get update && sudo apt-get install -y mpv ffmpeg
+          # man-db rebuilds its index after every install, which takes minutes here
+          sudo rm -f /var/lib/man-db/auto-update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -qq
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y -qq --no-install-recommends mpv ffmpeg
           mkdir -p "$RUNNER_TEMP/uosc"
-          curl -fsSL -o "$RUNNER_TEMP/uosc.zip" https://github.com/tomasklaen/uosc/releases/latest/download/uosc.zip
+          curl -fsSL --retry 3 --max-time 60 -o "$RUNNER_TEMP/uosc.zip" https://github.com/tomasklaen/uosc/releases/latest/download/uosc.zip
           unzip -q "$RUNNER_TEMP/uosc.zip" -d "$RUNNER_TEMP/uosc"
           echo "LINGUA_UOSC=$RUNNER_TEMP/uosc" >> "$GITHUB_ENV"
-      - run: python tests/run.py
+      - name: Tests
+        run: python tests/run.py
 
   shell-scripts:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - run: shellcheck install/*.sh
 
   windows-scripts:
+    timeout-minutes: 10
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
@@ -54,6 +66,7 @@ jobs:
           "All PowerShell scripts parse."
 
   privacy:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

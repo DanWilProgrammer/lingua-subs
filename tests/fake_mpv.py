@@ -111,9 +111,17 @@ class Player:
             "clip": self.fake_clipboard, "pbcopy": self.fake_clipboard, "pbpaste": self.fake_clipboard,
             "wl-copy": self.fake_clipboard, "wl-paste": self.fake_clipboard, "xclip": self.fake_clipboard,
         }
+        # PATH holds a stand-in file for each of them, so the plugin can see
+        # they are there before it starts them, as it does on a real system
+        self.path_dir = os.path.join(home, "bin")
+        os.makedirs(self.path_dir, exist_ok=True)
+        for name in list(self.programs) + ["faster-whisper-xxl"]:
+            if not name.endswith("*"):
+                open(os.path.join(self.path_dir, name), "a").close()
         self.L = lupa.LuaRuntime(unpack_returned_tuples=True)
         g = self.L.globals()
         g.py = self
+        g.FAKE_PATH = self.path_dir
         g.PLUGIN, g.CONF = PLUGIN, self.conf_dir
         g.VIDEO_PATH = path or ("https://www.youtube.com/watch?v=" + VIDEO)
         self.L.execute(open(os.path.join(HERE, "fake_mpv.lua"), encoding="utf-8").read())
@@ -182,6 +190,10 @@ class Player:
         self.ran.append(args)
         self.handle += 1
         exe = re.sub(r"\.exe$", "", os.path.basename(args[0]))
+        if not re.search(r"[/\\]", args[0]) and not os.path.exists(os.path.join(self.path_dir, exe)):
+            # not on PATH: the system cannot start it
+            cb(True, self.to_lua({"status": -1, "error_string": "init"}))
+            return self.handle
         for name, fake in self.programs.items():
             if exe == name or (name.endswith("*") and exe.startswith(name[:-1])):
                 fake(args, cb, command, self.handle)

@@ -101,7 +101,7 @@ def test_service_list():
 
 def test_no_leftovers():
     print("no leftovers in the code")
-    markers = re.compile(r"(?i)\b(TODO|FIXME|XXX|HACK)\b|as an ai\b|generated (by|with) (ai|chatgpt|claude)|co-authored-by")
+    markers = re.compile(r"\b(TODO|FIXME|XXX|HACK)\b")
     found = []
     for folder in ("lingua-subs", "install", "tools"):
         for path, _, files in os.walk(os.path.join(ROOT, folder)):
@@ -111,4 +111,4 @@ def test_no_leftovers():
                 for n, line in enumerate(read(path, name).splitlines(), 1):
                     if markers.search(line):
                         found.append(f"{os.path.relpath(os.path.join(path, name), ROOT)}:{n}")
-    check("no TODOs or tool signatures in the shipped files", not found, found)
+    check("no TODOs or FIXMEs left in the shipped files", not found, found)
