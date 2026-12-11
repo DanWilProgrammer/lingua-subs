@@ -8,9 +8,11 @@ The Lua half of the fake lives in fake_mpv.lua.
 import base64, json, os, re, sys, tempfile
 
 try:
+    if os.environ.get("LINGUA_LUA51"):  # to try the Mac's way on Linux
+        raise ImportError
     import lupa.luajit21 as lupa    # what mpv itself uses
 except ImportError:
-    import lupa.lua51 as lupa       # close enough where lupa has no LuaJIT
+    import lupa.lua51 as lupa       # close enough where lupa has no LuaJIT (Macs with Apple chips)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -32,6 +34,17 @@ def check(name, ok, detail=""):
     where = f"{os.path.basename(caller.f_code.co_filename)}:{caller.f_lineno}"
     print(f"  FAIL {name}\n       at {where}\n       got {str(detail)[:600]}")
     failures.append(f"{name} ({where})")
+    annotate("error", name + " - got " + str(detail)[:300], caller.f_code.co_filename, caller.f_lineno)
+
+
+def annotate(level, text, path=None, line=None):
+    """On GitHub, also put the problem on the run's summary page, so
+    nobody has to dig through the log to see what went wrong."""
+    if not os.environ.get("GITHUB_ACTIONS"):
+        return
+    text = text.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+    where = f" file={os.path.relpath(path, ROOT)},line={line}" if path else ""
+    print(f"::{level}{where}::{text}", flush=True)
 
 
 class Player:

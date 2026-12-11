@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Looks for things that must never be published: API keys, personal
-files, folder paths with a user name in them, and personal email
-addresses on commits. Run it before making the repository public, or
-let git run it before every commit:
+files and folder paths with a user name in them. It also lists the email
+addresses on commits, which become public with the repository; those are
+a warning, not a failure, because history from the project this was forked
+from carries its author's address, which is public already. Run it before
+making the repository public, or let git run it before every commit:
 
     python3 tools/check_secrets.py                  # every file and the whole history
     python3 tools/check_secrets.py --staged         # only what is about to be committed
@@ -30,6 +32,12 @@ PERSONAL_FILES = re.compile(r"(lingua_subs_providers\.conf|lingua_subs_state\.js
 # a real user name inside a home folder path; the placeholders are fine
 HOME_PATHS = re.compile(r"(?i)(?:[A-Z]:\\Users\\|/home/|/Users/)(?!(?:user|you|name|me|public|runner|"
                         r"\$|%|<|\{)[\\/\s\"'])[A-Za-z0-9._-]+")
+
+
+def flag(level, text):
+    """On GitHub the line also goes on the run's summary page."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::{level}::{text}", flush=True)
 
 
 def git(*args):
@@ -86,10 +94,12 @@ def main(args):
             if author.endswith("users.noreply.github.com>"):
                 print(f"  {author}  (private address)")
             else:
-                problems.append(f"{author} - this email becomes public with the repository")
+                print(f"  {author}  - this address will be public; fine if it already is, otherwise see CONTRIBUTING.md")
+                flag("warning", f"commit email that becomes public: {author}")
 
     for p in problems:
         print("  " + p)
+        flag("error", p)
     if problems:
         print(f"{len(problems)} problem(s) found - fix them before publishing.")
         return 1

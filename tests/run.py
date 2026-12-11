@@ -35,10 +35,19 @@ def main(names):
             except Exception:
                 traceback.print_exc()
                 crashed.append(f"{name}.{test.__name__}")
+                last = traceback.extract_tb(sys.exc_info()[2])[-1]
+                fake_mpv.annotate("error", f"{name}.{test.__name__} crashed: {traceback.format_exc().strip().splitlines()[-1]}",
+                                  last.filename if last.filename.startswith(fake_mpv.ROOT) else None, last.lineno)
 
     failed = fake_mpv.failures + crashed
     print()
-    print(f"ALL PASSED ({fake_mpv.checks} checks)" if not failed else f"{len(failed)} FAILED: " + "; ".join(failed))
+    result = f"ALL PASSED ({fake_mpv.checks} checks)" if not failed else f"{len(failed)} FAILED: " + "; ".join(failed)
+    print(result)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write(f"### Tests on {sys.platform}\n\n" + (result + "\n" if not failed else
+                    f"{len(failed)} failed:\n\n" + "".join(f"- {x}\n" for x in failed)))
     return 1 if failed else 0
 
 
