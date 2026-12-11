@@ -7,7 +7,7 @@ stand-in too. Skipped when mpv or ffmpeg is not installed.
 import glob, json, os, shutil, socket, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from fake_mpv import PLUGIN, check
+from fake_mpv import PLUGIN, annotate, check
 
 WHISPER = r'''
 import json, os, sys, time
@@ -73,6 +73,8 @@ def test_in_real_mpv():
     print("a real mpv")
     if not (shutil.which("mpv") and shutil.which("ffmpeg")) or os.name == "nt":
         print("  skipped: needs mpv and ffmpeg")
+        if sys.platform.startswith("linux"):
+            annotate("warning", "The test in a real mpv was skipped: mpv or ffmpeg could not be installed")
         return
     home = tempfile.mkdtemp(prefix="lingua-mpv-")
     conf, cache, bin_dir = (os.path.join(home, d) for d in ("config", "cache", "bin"))
