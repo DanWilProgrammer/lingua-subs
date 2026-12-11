@@ -56,9 +56,10 @@ All of these go in `lingua_subs.conf`:
 
 ## How much it uses
 
-- **A translation:** about one request per 80 lines, so a 20-minute video takes around five.
-- **Speaker names:** one request per video.
-- **Word lookup:** one request per new word.
+- A translation: about one request per 80 lines, so a 20-minute video takes around five.
+- Speaker names: one request per video.
+- Word lookup: one request per new word.
+- A marked answer: one request each.
 
 Lines that come back wrong are asked for once more.
 

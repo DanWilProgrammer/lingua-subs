@@ -2,15 +2,16 @@
 
 ## What stays on your computer
 
-- **The audio.** Transcription and speaker detection run on your own computer. For streams, the audio is downloaded, transcribed and deleted.
-- **Your saved subtitles.** These are kept in the cache folder (`cache_dir`) and deleted after `keep_days` days unused (5 by default). Kept and exported ones stay until you delete them.
-- **The names of people in videos you watched.** These are remembered per channel in `script-opts/lingua_subs_people.json`.
-- **Your voice.** A spoken answer is recorded to a temporary file, turned into text by Whisper on your computer, and deleted straight away.
-- **Flashcards waiting for Anki.** These sit in `script-opts/lingua_subs_anki_queue.json` until Anki takes them, with their pictures and clips in the cache folder.
+- The audio. Transcription and speaker detection run on your own computer. For streams the audio is downloaded, transcribed and then deleted (when flashcards get the sound of the line, it is kept until you close the video).
+- Your saved subtitles, in the cache folder (`cache_dir`). A video's subtitles are deleted once you haven't watched it for `keep_days` days (5 by default). Kept and exported ones stay until you delete them.
+- The names of people in videos you watched, remembered per channel in `script-opts/lingua_subs_people.json`.
+- Your voice. A spoken answer is recorded to a temporary file, turned into text by Whisper on your computer, and deleted straight away.
+- Flashcards waiting for Anki, in `script-opts/lingua_subs_anki_queue.json` until Anki takes them, with their pictures and clips in the cache folder.
 
 ## What leaves it
 
-- **The transcript text goes to the translation service you chose, and to nothing else.** The same goes for the text of answers you have marked, and words you look up. This is the text of the lines, plus the video's title and, for speaker names, its description. With `local_only=yes` only services on your own computer are used (Ollama, LM Studio), and nothing leaves at all.
+The text of the subtitles goes to the translation service you chose, and nowhere else. So does the text of answers you have marked and of words you look up. That is the text of the lines, plus the video's title and, for speaker names, its description. With `local_only=yes` only services on your own computer are used (Ollama, LM Studio), and nothing leaves at all.
+
 - For streams, yt-dlp talks to the site the video comes from, as mpv itself does.
 - Flashcards go to AnkiConnect, which runs on your own computer.
 

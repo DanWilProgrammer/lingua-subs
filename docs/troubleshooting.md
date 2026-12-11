@@ -17,13 +17,13 @@ For more detail, open mpv's console with the **`** key (the key above Tab). Ever
 
 Some problems lingua-subs handles on its own, so nothing should break the next time a program or service updates:
 
-- **An error in one feature does not stop the rest.** You see *Something went wrong*, the error is listed in *Check my setup*, and everything else keeps working.
-- **A transcription program that no longer accepts an option** is run again with only the basic ones.
-- **A video yt-dlp cannot download** makes yt-dlp update itself, then the download is tried once more. This only works where yt-dlp is the standalone program.
-- **A withdrawn AI model** is replaced by its newest relative from the same service, see [services.md](services.md).
-- **A lingua-subs card type in Anki from an older version** gets its missing fields and the current design.
-- **mpv failing to write its settings files** is covered by lingua-subs' own writer.
-- **mpv.net taking a click in a menu for a window drag.** While a menu or the box is open, window dragging is switched off, then put back as it was.
+- An error in one feature doesn't stop the rest. You see *Something went wrong*, the error shows up in *Check my setup*, and everything else keeps working.
+- When a transcription program stops accepting one of the options, it is run again with only the basic ones.
+- When yt-dlp can't download a video, it updates itself and the download is tried once more. This only works where yt-dlp is the standalone program.
+- A withdrawn AI model is replaced by its newest relative from the same service, see [services.md](services.md).
+- A lingua-subs card type in Anki from an older version gets its missing fields and the current design.
+- If mpv fails to write a settings file, lingua-subs writes it itself.
+- mpv.net sometimes takes a click in a menu for a window drag, so window dragging is off while a menu or the box is open, and put back afterwards.
 
 ## Messages and what to do
 
