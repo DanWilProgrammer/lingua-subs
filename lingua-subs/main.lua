@@ -7,7 +7,7 @@
 
     This file only loads the parts and connects them to mpv: keys,
     events and clean-up. The work happens in lib/, one file per job.
-    CONTRIBUTING.md has a map.
+    .github/CONTRIBUTING.md has a map.
 
     Started as a fork of mpv-sub-fastwhisper by dyphire. MIT licence.
 ]]

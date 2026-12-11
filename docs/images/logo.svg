@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>lingua-subs</title>
+  <rect width="128" height="128" rx="28" fill="#1b1d2a"/>
+  <path d="M56 30 L56 54 L76 42 Z" fill="#4b5070"/>
+  <rect x="20" y="72" width="88" height="13" rx="6.5" fill="#ffd56b"/>
+  <rect x="32" y="93" width="64" height="9" rx="4.5" fill="#e9e6df"/>
+</svg>
