@@ -456,6 +456,13 @@ function M.chat(system, user, callback, tries, downs)
                 callback(text)
                 return
             end
+            -- A proper answer with nothing in it (a filter, or a model that
+            -- thought too long) is not a broken model: let the caller decide.
+            if reply and type(reply.choices) == "table" and reply.choices[1] then
+                msg.warn(e.id .. " gave an empty answer (" .. tostring(reply.choices[1].finish_reason or "no reason") .. ")")
+                callback("")
+                return
+            end
 
             local raw = (res.stdout or ""):lower()
             if tries >= 30 then return callback(nil, "the translation services kept saying no", os.time() + 600) end

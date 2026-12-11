@@ -1,5 +1,5 @@
 """Answering what someone in the video said, typed or spoken."""
-import os
+import os, sys
 
 from fake_mpv import Player, check, fresh_home
 from sample_video import watched_video
@@ -87,7 +87,9 @@ def test_speaking_an_answer():
     p = answered_line()
     p.press("Ctrl+r")
     rec = p.recording or []
-    check("Ctrl+R records the default microphone with ffmpeg", os.path.basename(rec[0] if rec else "") == "ffmpeg" and "pulse" in rec and "default" in rec
+    # Windows has no "default" microphone for ffmpeg, so the first one it lists is used
+    mic = ("dshow" in rec and "audio=Microphone (Test Mic)" in rec) if sys.platform == "win32" else ("pulse" in rec and "default" in rec)
+    check("Ctrl+R records the default microphone with ffmpeg", os.path.basename(rec[0] if rec else "") == "ffmpeg" and mic
           and "16000" in rec, rec)
     check("the box says it is recording", "Recording..." in p.panel(), p.panel())
     wav = rec[-1]

@@ -134,12 +134,12 @@ mp.register_event("file-loaded", function()
         S.say("lingua-subs is ready: press " .. S.key(o.key_menu) .. " for subtitles and translations", 6)
     end
     local key = S.video_key()
+    if key then S.adopt_old_files(key) end
     if not o.auto_load or not key or not P.exists(S.file(key, "srt")) then return end
     local lang = S.state.last and S.is_saved(key, S.state.last) and S.state.last
     if not lang then
-        local prefix = key .. "."
         for _, name in ipairs(utils.readdir(S.paths.cache, "files") or {}) do
-            local found = name:sub(1, #prefix) == prefix and name:sub(#prefix + 1):match("^(.+)%.done$")
+            local found = S.owner(name) == key and name:sub(#key + 2):match("^(.+)%.done$")
             if found and S.is_saved(key, found) then lang = found; break end
         end
     end

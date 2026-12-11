@@ -8,9 +8,11 @@ The Lua half of the fake lives in fake_mpv.lua.
 import base64, json, os, re, sys, tempfile
 
 try:
+    if os.environ.get("LINGUA_LUA51"):  # to try the Mac's way on Linux
+        raise ImportError
     import lupa.luajit21 as lupa    # what mpv itself uses
 except ImportError:
-    import lupa.lua51 as lupa       # close enough where lupa has no LuaJIT
+    import lupa.lua51 as lupa       # close enough where lupa has no LuaJIT (Macs with Apple chips)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -32,6 +34,17 @@ def check(name, ok, detail=""):
     where = f"{os.path.basename(caller.f_code.co_filename)}:{caller.f_lineno}"
     print(f"  FAIL {name}\n       at {where}\n       got {str(detail)[:600]}")
     failures.append(f"{name} ({where})")
+    annotate("error", name + " - got " + str(detail)[:300], caller.f_code.co_filename, caller.f_lineno)
+
+
+def annotate(level, text, path=None, line=None):
+    """On GitHub, also put the problem on the run's summary page, so
+    nobody has to dig through the log to see what went wrong."""
+    if not os.environ.get("GITHUB_ACTIONS"):
+        return
+    text = text.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+    where = f" file={os.path.relpath(path, ROOT)},line={line}" if path else ""
+    print(f"::{level}{where}::{text}", flush=True)
 
 
 class Player:
@@ -64,6 +77,7 @@ class Player:
         self.lookup_reply = "MEANING: the first letter\nBASE: xalpha (noun)\nEXAMPLE: xalpha xis xgood.\nTRANSLATION: Alpha is good."
         self.split_reply = "今日\nは\nいい\n天気"
         self.translations = {}      # original line -> its translation
+        self.left_out = {}          # original line -> how many more answers leave it out
         self.whisper = None         # pending whisper callback
         self.whisper_args = None
         self.menus = []
@@ -238,6 +252,9 @@ class Player:
                 lab = re.match(r"\[SPEAKER_\d+\]: ", rest)
                 lab = lab.group(0) if lab else ""
                 txt = rest[len(lab):]
+                if self.left_out.get(txt):
+                    self.left_out[txt] -= 1
+                    continue
                 if txt in self.translations:
                     out.append(f"{ts} | {lab}{txt} || {lab}{self.translations[txt]}")
                     continue
@@ -446,7 +463,12 @@ class Player:
 
     def finish_whisper(self, cues, ok=True, killed=False):
         if cues is not None:
-            with open(os.path.join(self.cache, VIDEO + ".srt"), "w", encoding="utf-8") as f:
+            # where the real programs write it: the output folder, named after the input file
+            out = self.whisper_args[self.whisper_args.index("--output_dir") + 1]
+            program = next(i for i, a in enumerate(self.whisper_args)
+                           if os.path.basename(a).startswith(("whisper-ctranslate2", "faster-whisper-xxl")))
+            stem = os.path.splitext(os.path.basename(self.whisper_args[program + 1]))[0]
+            with open(os.path.join(out, stem + ".srt"), "w", encoding="utf-8") as f:
                 for n, (a, b, text) in enumerate(cues, 1):
                     f.write(f"{n}\n{stamp(a)} --> {stamp(b)}\n{text}\n\n")
         cb, self.whisper = self.whisper, None

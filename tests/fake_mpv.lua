@@ -27,7 +27,9 @@ package.preload["mp.options"] = function() return { read_options = function(o, i
     f:close() end } end
 package.preload["mp.input"] = function() return { select = function() end, get = function() end, terminate = function() end } end
 props = { path = VIDEO_PATH, ["media-title"] = "Three friends argue about names", ["filename/no-ext"] = (VIDEO_PATH:match("([^/\\]+)%.[^.]+$")),
-    ["mpv-version"] = "mpv 0.40.0-test", ["working-directory"] = CONF, ["window-dragging"] = "yes" }
+    ["mpv-version"] = "mpv 0.40.0-test", ["working-directory"] = CONF, ["window-dragging"] = "yes",
+    -- Linux, whatever the tests run on, so a Mac runs them the same way
+    platform = "linux" }
 -- the properties a script may change here; everything else refuses, as
 -- clipboard/text does on mpv older than 0.40
 settable, observers = { ["window-dragging"] = true }, {}

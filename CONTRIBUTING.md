@@ -118,6 +118,7 @@ The tests check that the README lists every default key.
 - Plain names (`transcribe`, `speaker_lines`), no abbreviations.
 - Messages on screen are short and say what to do next.
 - Nothing personal in the repository: no keys, real file paths or real names from videos. `tools/check_secrets.py --install-hook` checks every commit.
+- Your email address goes into every commit and becomes public with the repository. To keep it private, tick *Keep my email addresses private* under GitHub > Settings > Emails, then use the address GitHub shows there: `git config --global user.email "ID+name@users.noreply.github.com"`. The privacy check lists the addresses in the history.
 - No TODO notes in shipped files. A test checks this.
 
 ## Tests

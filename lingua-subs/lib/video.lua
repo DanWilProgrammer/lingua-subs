@@ -109,10 +109,9 @@ actions["delete-video"] = function()
     if not key then return end
     if S.running == key then S.say("Still transcribing - wait until it is done", 4); return end
     if S.job and S.job.key == key then S.job = nil end
-    local prefix = key .. "."
     for _, t in ipairs(mp.get_property_native("track-list") or {}) do
         local _, name = utils.split_path(t["external-filename"] or "")
-        if t.type == "sub" and name:sub(1, #prefix) == prefix then mp.commandv("sub-remove", t.id) end
+        if t.type == "sub" and S.owner(name) == key then mp.commandv("sub-remove", t.id) end
     end
     for _, path in ipairs(S.files_of(key)) do os.remove(path) end
     S.stores = {}

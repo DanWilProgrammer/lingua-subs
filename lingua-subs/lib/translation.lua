@@ -15,6 +15,7 @@ local S = require "lib.shared"
 local o = S.o
 
 local BATCH = 80    -- lines per request
+local ROUNDS = 2    -- batches a line can be in before it is shown untranslated
 
 S.job = nil         -- the translation in progress
 
@@ -88,9 +89,14 @@ local function translate_batch(j, batch)
             j.busy[c.id] = nil
             local r = results[c.id]
             if r then good = good + 1 end
-            -- an empty translation means "show the original only"
-            if r or service_ok then
-                r = r or { text = "" }
+            -- A line the model got wrong twice goes into a later batch, with
+            -- other lines around it, before it is given up on. An empty
+            -- translation means "show the original only".
+            if not r and service_ok then
+                j.rounds[c.id] = (j.rounds[c.id] or 0) + 1
+                if j.rounds[c.id] >= ROUNDS then r = { text = "" } end
+            end
+            if r then
                 map[c.id] = r
                 if f then f:write(c.id, "\t", r.text, "\t", r.fixed or "", "\n") end
             end
@@ -246,7 +252,7 @@ function S.translate(key, lang)
         return
     end
     os.remove(S.file(key, lang .. ".done"))
-    S.job = { key = key, lang = lang, flying = 0, busy = {} }
+    S.job = { key = key, lang = lang, flying = 0, busy = {}, rounds = {} }
     S.display(key, lang, true)
     S.job.shown = true
     S.say("Translating to " .. lang .. "...", 4, "progress")

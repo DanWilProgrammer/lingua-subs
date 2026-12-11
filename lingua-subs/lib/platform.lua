@@ -13,9 +13,12 @@ local S = require "lib.shared"
 local P = {}
 S.platform = P
 
+-- mpv says which system it runs on since 0.36; before that, a folder only
+-- macOS has will do
+local reported = mp.get_property("platform")
 P.windows = package.config:sub(1, 1) == "\\"
-P.macos = not P.windows and (mp.get_property("platform") == "darwin"
-    or utils.file_info("/System/Library/CoreServices") ~= nil)
+P.macos = not P.windows and (reported == "darwin"
+    or not reported and utils.file_info("/System/Library/CoreServices") ~= nil)
 P.linux = not P.windows and not P.macos
 P.name = P.windows and "windows" or P.macos and "macos" or "linux"
 

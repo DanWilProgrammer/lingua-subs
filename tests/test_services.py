@@ -1,5 +1,5 @@
 """Translation services, keys and other operating systems."""
-import base64, os
+import base64, os, sys
 
 from fake_mpv import VIDEO, Player, check, fresh_home
 from sample_video import final_cues
@@ -122,8 +122,11 @@ def test_other_platforms():
     t.action("start", "none")
     a = t.whisper_args or []
     check("a Hugging Face token in the keyring is unlocked first", "--hf_token" in a and a[a.index("--hf_token") + 1] == "hf_fromkeyring", a)
-    check("the token reaches the program through a file, not mpv's command line", getattr(t, "wrapped", False)
-          and not [f for f in os.listdir(os.path.join(t.cache, "tmp")) if f.startswith("token-")])
+    # Windows has no way to start a program with an argument read from a file
+    # that mpv can stop again, so there it goes on the command line (privacy.md says so)
+    if sys.platform != "win32":
+        check("the token reaches the program through a file, not mpv's command line", getattr(t, "wrapped", False)
+              and not [f for f in os.listdir(os.path.join(t.cache, "tmp")) if f.startswith("token-")])
     scrubbed = t.lua("return require('lib.api').scrub('bad token hf_abc123 and Bearer sk-xyz')")
     check("tokens are scrubbed from log lines", "abc123" not in scrubbed and "xyz" not in scrubbed, scrubbed)
 
@@ -147,4 +150,4 @@ def test_other_platforms():
     c.action("lookup", "xalpha")
     c.action("anki-word", "xalpha")
     c.action("cards-file")
-    check("'show the cards file' opens the file manager", c.revealed and c.revealed[-1][0] in ("xdg-open", "open"), c.revealed)
+    check("'show the cards file' opens the file manager", c.revealed and c.revealed[-1][0] in ("xdg-open", "open", "explorer"), c.revealed)

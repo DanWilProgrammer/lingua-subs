@@ -2,15 +2,16 @@
 
 ## What stays on your computer
 
-- **The audio.** Transcription and speaker detection run on your own computer. For streams, the audio is downloaded, transcribed and deleted.
-- **Your saved subtitles.** These are kept in the cache folder (`cache_dir`) and deleted after `keep_days` days unused (5 by default). Kept and exported ones stay until you delete them.
-- **The names of people in videos you watched.** These are remembered per channel in `script-opts/lingua_subs_people.json`.
-- **Your voice.** A spoken answer is recorded to a temporary file, turned into text by Whisper on your computer, and deleted straight away.
-- **Flashcards waiting for Anki.** These sit in `script-opts/lingua_subs_anki_queue.json` until Anki takes them, with their pictures and clips in the cache folder.
+- The audio. Transcription and speaker detection run on your own computer. For streams the audio is downloaded, transcribed and then deleted (when flashcards get the sound of the line, it is kept until you close the video).
+- Your saved subtitles, in the cache folder (`cache_dir`). A video's subtitles are deleted once you haven't watched it for `keep_days` days (5 by default). Kept and exported ones stay until you delete them.
+- The names of people in videos you watched, remembered per channel in `script-opts/lingua_subs_people.json`.
+- Your voice. A spoken answer is recorded to a temporary file, turned into text by Whisper on your computer, and deleted straight away.
+- Flashcards waiting for Anki, in `script-opts/lingua_subs_anki_queue.json` until Anki takes them, with their pictures and clips in the cache folder.
 
 ## What leaves it
 
-- **The transcript text goes to the translation service you chose, and to nothing else.** The same goes for the text of answers you have marked, and words you look up. This is the text of the lines, plus the video's title and, for speaker names, its description. With `local_only=yes` only services on your own computer are used (Ollama, LM Studio), and nothing leaves at all.
+The text of the subtitles goes to the translation service you chose, and nowhere else. So does the text of answers you have marked and of words you look up. That is the text of the lines, plus the video's title and, for speaker names, its description. With `local_only=yes` only services on your own computer are used (Ollama, LM Studio), and nothing leaves at all.
+
 - For streams, yt-dlp talks to the site the video comes from, as mpv itself does.
 - Flashcards go to AnkiConnect, which runs on your own computer.
 
@@ -28,7 +29,7 @@ The files then only say `dpapi:...` or `keychain:<name>`. Keys are unlocked when
 
 **Keys never appear on a command line.** mpv writes every program it starts, with all its options, into its log. So keys reach curl through a temporary file that is deleted as soon as the request is done.
 
-The same goes for the Hugging Face token. whisper-ctranslate2 only accepts it on its command line, so a small shell step reads it from a file that is deleted at once, and mpv's log never contains it. While whisper-ctranslate2 runs, its own command line does hold the token, which other programs on your computer could see. Use a token with *Read* access only.
+The same goes for the Hugging Face token. whisper-ctranslate2 only accepts it on its command line, so a small shell step reads it from a file that is deleted at once, and mpv's log never contains it. While whisper-ctranslate2 runs, its own command line does hold the token, which other programs on your computer could see. On Windows there is no such shell step, so the token is also in mpv's log there; Windows uses Faster-Whisper-XXL by default, which needs no token. Use a token with *Read* access only.
 
 **Spending cap.** `max_requests_per_day` stops online requests once the number is reached. Alt+I shows today's count.
 

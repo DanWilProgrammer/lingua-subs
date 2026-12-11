@@ -87,14 +87,14 @@ local function arguments(kind, path, input, with_speakers)
 
     -- after an update renamed or dropped an option: only what every version knows
     if basic then
-        add("--model", o.model, "--output_dir", S.paths.cache)
+        add("--model", o.model, "--output_dir", S.paths.tmp)
         if kind == "ctranslate2" then add("--output_format", "srt") end
         if o.language ~= "" then add("--language", o.language) end
         return args
     end
 
     if kind == "ctranslate2" then
-        add("--output_dir", S.paths.cache, "--output_format", "srt", "--verbose", "True", "--model", o.model,
+        add("--output_dir", S.paths.tmp, "--output_format", "srt", "--verbose", "True", "--model", o.model,
             "--word_timestamps", "True", "--max_line_width", o.max_line_width)
         if with_speakers and (hf_token or "") ~= "" then
             -- it cannot guess the number of speakers
@@ -102,7 +102,7 @@ local function arguments(kind, path, input, with_speakers)
             token = true
         end
     else
-        add("--beep_off", "--standard", "--model", o.model, "--max_line_width", o.max_line_width, "--output_dir", S.paths.cache)
+        add("--beep_off", "--standard", "--model", o.model, "--max_line_width", o.max_line_width, "--output_dir", S.paths.tmp)
         if with_speakers then
             add("--diarize", o.diarize_model)
             if speakers > 0 then add("--num_speakers", tostring(speakers)) end
@@ -199,6 +199,13 @@ function S.use_transcript(key)
     if o.auto_speaker_names and not P.exists(S.file(key, "speakers.txt")) then S.identify(key) end
 end
 
+-- Whisper names its file after the video file, and two videos can share a
+-- name, so it writes to tmp and the file is moved to the video's key.
+local function whisper_output(input)
+    local _, name = utils.split_path(input)
+    return utils.join_path(S.paths.tmp, (name:gsub("%.[^.]+$", "")) .. ".srt")
+end
+
 local function transcribe(key, input, is_download, with_speakers)
     local kind, path = program()
     -- whisper-ctranslate2 only detects speakers with a token, which may sit in the keyring
@@ -221,6 +228,11 @@ local function transcribe(key, input, is_download, with_speakers)
             S.running, live = nil, nil
             os.remove(S.file(key, "live.srt"))
             local final = S.file(key, "srt")
+            local written = whisper_output(input)
+            if written ~= final and P.exists(written) then
+                os.remove(final)
+                os.rename(written, final)
+            end
             local info = utils.file_info(final)
             -- closing the video stops Whisper; never keep half a transcript
             if not ok or (res and res.killed_by_us) or S.video_key() ~= key then

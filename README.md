@@ -2,24 +2,23 @@
 
 [![checks](https://github.com/DanWilProgrammer/lingua-subs/actions/workflows/checks.yml/badge.svg)](https://github.com/DanWilProgrammer/lingua-subs/actions/workflows/checks.yml)
 
-**AI subtitles for mpv in two languages at once, for learning a language from the videos you already watch.**
+AI subtitles for mpv, in two languages at once, for learning a language from the videos you already watch.
 
 ![A scene with Marco's line in English, in his colour, and the Spanish he actually said underneath](docs/images/subtitles.jpg)
 
-Open a video in mpv, press **Alt+G** and pick a language. Whisper writes the subtitles on your own computer while the video plays, an AI service you choose translates them, and both are shown together: the translation on top, the line as it was said underneath. Everyone who talks gets their own colour, and a name once the video makes clear who they are.
+Open a video, press Alt+G and pick a language. Whisper writes the subtitles on your own computer while the video plays, an AI service of your choice translates them, and you see both: the translation on top and what was actually said underneath. Each person gets their own colour, and their name once the video makes it clear who they are.
 
-It works with any video mpv can play: files on your computer, YouTube, and the hundreds of other sites [yt-dlp](https://github.com/yt-dlp/yt-dlp) supports. If you have used Language Reactor in a browser, this is the same idea for everything you watch in mpv.
+It works with anything mpv can play: files on your computer, YouTube, and the many other sites [yt-dlp](https://github.com/yt-dlp/yt-dlp) knows. If you've used Language Reactor in a browser, it's the same idea for everything you watch in mpv. Windows ([mpv](https://mpv.io) or [mpv.net](https://github.com/mpvnet-player/mpv.net)), Linux and macOS.
 
-Runs on Windows ([mpv](https://mpv.io) or [mpv.net](https://github.com/mpvnet-player/mpv.net)), Linux and macOS.
+## What you can do with it
 
-## What it does
+Watch with dual subtitles, or the original only, and hide the translation with one key when you want to test yourself. Go back a line, hear it again, slow down, or have the video pause after every line.
 
-- **Two languages at once** (dual subtitles), or only the original. One key hides the translation so you can test yourself.
-- **Word lookup.** Pick a word in the line on screen to get its meaning, dictionary form and an example.
-- **Flashcards for Anki**, with the line from the video, a still of the scene and, if you like, the sound. They go into a deck per video, sorted by language. Other flashcard apps can import them from a file.
-- **Answer what someone just said**, typed or out loud. You get marks for grammar, vocabulary and how natural it sounds, your mistakes, and how a native speaker would put it.
-- **Line by line:** replay a line, step back and forward, slow down, or pause after every line.
-- **Easy on the eyes:** modes for colour blindness, dyslexia, low vision and slower reading, one step away in the menu.
+Switch on word lookup in the menu and you can pick any word in the line on screen to get its meaning, the dictionary form and an example sentence, and one more key turns it into a flashcard. Cards go to Anki with the line from the video, a still of the scene and, if you want, the audio, sorted into a deck per video. Other flashcard apps can import them from a file instead.
+
+Press Alt+A to answer what someone just said, typing or speaking. It marks your answer for grammar, vocabulary and how natural it sounds, points out the mistakes, and shows how a native speaker would say it.
+
+There are modes for colour blindness, dyslexia, low vision and slow reading, right in the main menu.
 
 <p>
 <img src="docs/images/lookup.jpg" width="49%" alt="Looking up the word barrio: its meaning, dictionary form, an example, and buttons to make a flashcard">
@@ -28,25 +27,25 @@ Runs on Windows ([mpv](https://mpv.io) or [mpv.net](https://github.com/mpvnet-pl
 
 ## Install
 
-**Windows.** Open PowerShell (press the Windows key, type *PowerShell*, press Enter) and paste this line:
+On Windows, open PowerShell (press the Windows key, type *PowerShell*, press Enter) and paste this line:
 
 ```powershell
 irm https://raw.githubusercontent.com/DanWilProgrammer/lingua-subs/main/install/install.ps1 | iex
 ```
 
-**Linux and macOS.** Paste this into a terminal:
+On Linux and macOS, paste this into a terminal:
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/DanWilProgrammer/lingua-subs/main/install/install.sh)"
 ```
 
-The installer finds mpv, gets the speech-to-text program and helps you add a translation service, with the free ones at the top of the list. It asks a few questions along the way. Most of the time goes into downloading. Run it again whenever you want to update; your settings stay as they are.
+The installer finds mpv, downloads the speech-to-text program and helps you add a translation service, free ones first. It asks a few questions on the way, and most of the time goes into downloading. Run it again whenever you want to update; your settings stay as they are.
 
 Prefer to read the script before running it, or install by hand? See [docs/install.md](docs/install.md).
 
 ## Using it
 
-Press **Alt+G** while a video is open and pick a language. The first lines appear within seconds and the rest follow while you watch. *Original language only* gives subtitles without a translation.
+Press Alt+G while a video is open and pick a language. The first lines show up within seconds and the rest follow while you watch. *Original language only* gives you subtitles without a translation.
 
 | Key | What it does |
 | --- | --- |
@@ -63,13 +62,9 @@ Press **Alt+G** while a video is open and pick a language. The first lines appea
 | Alt+M | Progress messages on or off (problems always show) |
 | Alt+I | Status: what is running and which translation models are free |
 
-On a Mac, Alt is the Option key. You can change any key in `lingua_subs.conf`, and **Alt+G > Help > Keys** lists them all.
+On a Mac, Alt is the Option key. Every key can be changed in `lingua_subs.conf`, and Alt+G > Help > Keys lists them.
 
-Nothing needs setting up before you start. When you want more, it is all in the menu:
-
-- **Accessibility** is right in the main menu.
-- **Settings** has the look, word lookup and flashcards, messages, and how long subtitles are kept.
-- **Help** has the keys, a status screen and **Check my setup**, which finds anything missing or broken and says how to fix it.
+You don't have to set anything up before you start. Accessibility is right in the main menu. Settings has the look, word lookup and flashcards, messages, and how long subtitles are kept. Help has the keys, a status screen and *Check my setup*, which looks for anything missing or broken and tells you how to fix it.
 
 ## Questions
 
@@ -89,7 +84,7 @@ No. lingua-subs works inside mpv, and mpv cannot play services with copy protect
 Never the audio or video. Only the text of the subtitles goes to the translation service you picked, and nothing at all if you use a local model. Details in [docs/privacy.md](docs/privacy.md).
 
 **Something doesn't work.**
-Try **Alt+G > Help > Check my setup** first, then [docs/troubleshooting.md](docs/troubleshooting.md). If you are still stuck, [open an issue](https://github.com/DanWilProgrammer/lingua-subs/issues) and paste the report from Check my setup.
+Try Alt+G > Help > Check my setup first, then [docs/troubleshooting.md](docs/troubleshooting.md). If you are still stuck, [open an issue](https://github.com/DanWilProgrammer/lingua-subs/issues) and paste the report from Check my setup.
 
 ## More
 

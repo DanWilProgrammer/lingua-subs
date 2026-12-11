@@ -2,7 +2,9 @@
     Where everything is kept.
 
     The cache folder holds one set of files per video, all named after
-    the video's key:
+    the video's key: the YouTube id for YouTube, otherwise the file name
+    with a short code from its size, so two "Episode 1.mkv" from different
+    series never share subtitles.
 
         <key>.srt               the transcript, with speaker labels
         <key>.live.srt          lines so far, while Whisper is still working
@@ -133,6 +135,7 @@ end
 
 -- the name every cached file of the current video starts with, and
 -- whether it is a stream
+local known = { path = nil, key = nil }
 function S.video_key()
     local path = mp.get_property("path")
     if not path or path == "" then return nil end
@@ -140,11 +143,38 @@ function S.video_key()
         local id = path:match("[?&]v=([%w_%-]+)") or path:match("youtu%.be/([%w_%-]+)") or path:match("/shorts/([%w_%-]+)")
         return id or ("stream-" .. hash(path)), true
     end
-    return mp.get_property("filename/no-ext"), false
+    if known.path ~= path then
+        local info = utils.file_info(P.absolute(path))
+        known.path = path
+        known.key = (mp.get_property("filename/no-ext") or "video") .. "-" .. hash(tostring(info and info.size or 0))
+    end
+    return known.key, false
 end
 
 function S.file(key, ext)
     return utils.join_path(cache, key .. "." .. ext)
+end
+
+-- Which video a cache file belongs to, going by the endings listed at the
+-- top. Keys may have dots in them, so this never guesses from the front.
+function S.owner(name)
+    return name:match("^(.+)%.live%.srt$") or name:match("^(.+)%.srt$") or name:match("^(.+)%.keep$")
+        or name:match("^(.+)%.[^.]+%.txt$") or name:match("^(.+)%.[^.]+%.tr$")
+        or name:match("^(.+)%.[^.]+%.done$") or name:match("^(.+)%.[^.]+%.ass$")
+end
+
+-- Until 1.0 a file's key was only its name. Subtitles saved that way go
+-- to the first video of that name that is opened, as they did before.
+function S.adopt_old_files(key)
+    local old = mp.get_property("filename/no-ext")
+    if not old or old == key or S.is_url(mp.get_property("path") or "") then return end
+    if P.exists(S.file(key, "srt")) or not P.exists(S.file(old, "srt")) then return end
+    for _, name in ipairs(utils.readdir(cache, "files") or {}) do
+        if S.owner(name) == old then
+            os.rename(utils.join_path(cache, name), utils.join_path(cache, key .. name:sub(#old + 1)))
+        end
+    end
+    msg.info("Saved subtitles of " .. old .. " now belong to " .. key)
 end
 
 -- while Whisper runs there are only the live lines, without speakers
@@ -163,9 +193,9 @@ end
 
 -- every cached file of a video
 function S.files_of(key)
-    local prefix, list = key .. ".", {}
+    local list = {}
     for _, name in ipairs(utils.readdir(cache, "files") or {}) do
-        if name:sub(1, #prefix) == prefix then list[#list + 1] = utils.join_path(cache, name) end
+        if S.owner(name) == key then list[#list + 1] = utils.join_path(cache, name) end
     end
     return list
 end
@@ -273,11 +303,12 @@ end
 -- clean-up
 ---------------------------------------------------------------------
 
--- kept for keep_days after their last use
-local KEPT = { srt = true, ass = true, tr = true, done = true, txt = true }
 -- never worth keeping: request bodies, downloaded audio, half downloads
 local TEMPORARY = { json = true, webm = true, m4a = true, opus = true, mp3 = true, wav = true, part = true, ytdl = true, jpg = true }
 
+-- A video's files go together, keep_days after it was last watched: the
+-- subtitles on screen are written again every time it is opened, so the
+-- newest file of a video says when that was.
 function S.clean_cache()
     for _, dir in ipairs({ paths.audio, paths.tmp }) do
         if dir ~= cache then
@@ -289,26 +320,23 @@ function S.clean_cache()
     end
     if not P.exists(paths.marker) then return end
 
-    local kept = {}
-    for _, name in ipairs(utils.readdir(cache, "files") or {}) do
-        local key = name:match("^(.+)%.keep$")
-        if key then kept[#kept + 1] = key .. "." end
-    end
-    local function is_kept(name)
-        for _, prefix in ipairs(kept) do
-            if name:sub(1, #prefix) == prefix then return true end
+    local names = utils.readdir(cache, "files") or {}
+    local last_used, kept = {}, {}
+    for _, name in ipairs(names) do
+        local key = S.owner(name)
+        if key then
+            if name:match("%.keep$") then kept[key] = true end
+            local info = utils.file_info(utils.join_path(cache, name))
+            if info and info.mtime then last_used[key] = math.max(last_used[key] or 0, info.mtime) end
         end
-        return false
     end
-
-    for _, name in ipairs(utils.readdir(cache, "files") or {}) do
-        local path = utils.join_path(cache, name)
-        local info = utils.file_info(path)
-        local days = S.keep_days()
-        local old = days > 0 and info and info.mtime and os.time() - info.mtime > days * 86400
+    local days = S.keep_days()
+    for _, name in ipairs(names) do
+        local key = S.owner(name)
         local ext = (name:match("%.(%w+)$") or ""):lower()
-        if name:match("%.live%.srt$") or (old and KEPT[ext] and not is_kept(name)) or TEMPORARY[ext] then
-            os.remove(path)
+        local old = key and days > 0 and not kept[key] and last_used[key] and os.time() - last_used[key] > days * 86400
+        if name:match("%.live%.srt$") or old or TEMPORARY[ext] then
+            os.remove(utils.join_path(cache, name))
         end
     end
 end
@@ -317,8 +345,7 @@ end
 function S.cache_summary()
     local videos, files, bytes = {}, 0, 0
     for _, name in ipairs(utils.readdir(cache, "files") or {}) do
-        local key = name:match("^(.-)%.srt$")
-        if key and not key:match("%.live$") then videos[#videos + 1] = key end
+        if name:match("%.srt$") and not name:match("%.live%.srt$") then videos[#videos + 1] = S.owner(name) end
         local info = utils.file_info(utils.join_path(cache, name))
         files, bytes = files + 1, bytes + (info and info.size or 0)
     end
@@ -340,13 +367,13 @@ function S.clear_cache()
     local skip, removed = {}, 0
     for _, name in ipairs(utils.readdir(cache, "files") or {}) do
         local key = name:match("^(.+)%.keep$")
-        if key then skip[key .. "."] = true end
+        if key then skip[key] = true end
     end
     local open = S.video_key()
-    if open then skip[open .. "."] = true end
+    if open then skip[open] = true end
     for _, name in ipairs(utils.readdir(cache, "files") or {}) do
-        local keep = name:sub(1, 1) == "."
-        for prefix in pairs(skip) do keep = keep or name:sub(1, #prefix) == prefix end
+        local key = S.owner(name)
+        local keep = name:sub(1, 1) == "." or (key and skip[key])
         if not keep and os.remove(utils.join_path(cache, name)) then removed = removed + 1 end
     end
     return removed
