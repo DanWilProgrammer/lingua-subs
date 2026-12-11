@@ -81,11 +81,10 @@ end
 function S.refresh(key)
     key = key or S.video_key()
     if not key then return end
-    local prefix = key .. "."
     for _, t in ipairs(mp.get_property_native("track-list") or {}) do
         local _, name = utils.split_path(t["external-filename"] or "")
-        if t.type == "sub" and name:sub(1, #prefix) == prefix and name:match("%.ass$") then
-            local lang = name:sub(#prefix + 1, -5)
+        if t.type == "sub" and name:match("%.ass$") and S.owner(name) == key then
+            local lang = name:sub(#key + 2, -5)
             S.display(key, lang ~= "original" and lang or nil)
         end
     end
@@ -93,11 +92,10 @@ end
 
 -- language of the subtitle track on screen, nil for the original
 function S.shown_language(key)
-    local prefix = key .. "."
     for _, t in ipairs(mp.get_property_native("track-list") or {}) do
         local _, name = utils.split_path(t["external-filename"] or "")
-        if t.type == "sub" and t.selected and name:sub(1, #prefix) == prefix and name:match("%.ass$") then
-            local lang = name:sub(#prefix + 1, -5)
+        if t.type == "sub" and t.selected and name:match("%.ass$") and S.owner(name) == key then
+            local lang = name:sub(#key + 2, -5)
             return lang ~= "original" and lang or nil
         end
     end

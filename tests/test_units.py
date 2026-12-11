@@ -119,6 +119,10 @@ def test_storage_and_platform():
     p = Player(fresh_home())
     check("days in words", lua(p, "return S.describe_days(1), S.describe_days(14), S.describe_days(30), S.describe_days(0), S.describe_days(5)")
           == ("1 day", "2 weeks", "1 month", "until you delete them", "5 days"))
+    owners = lua(p, "local o = {} for _, n in ipairs({'a.srt', 'a.live.srt', 'a.Spanish.tr', 'a.b-12ab.Brazilian Portuguese.done',"
+                    " 'a.speakers.txt', 'a.keep', 'a.original.ass', 'notes.md'}) do o[#o + 1] = tostring(S.owner(n)) end"
+                    " return table.concat(o, '|')")
+    check("which video a cache file belongs to, with dots in names too", owners == "a|a|a|a.b-12ab|a|a|a|nil", owners)
     check("keys as printed on the keyboard", lua(p, "return S.key('Alt+g'), S.key('Ctrl+LEFT'), S.key('+'), S.key('Ctrl+Alt+n'), S.key('ENTER')")
           == ("Alt+G", "Ctrl+Left", "+", "Ctrl+Alt+N", "Enter"))
     check("on a Mac, Alt is the Option key",

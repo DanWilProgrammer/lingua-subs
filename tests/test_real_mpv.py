@@ -4,7 +4,7 @@ Everything else is still made up: a tiny Python program stands in for
 Whisper, another one for the translation service, and secret-tool is a
 stand-in too. Skipped when mpv or ffmpeg is not installed.
 """
-import json, os, shutil, socket, subprocess, sys, tempfile, threading, time
+import glob, json, os, shutil, socket, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from fake_mpv import PLUGIN, check
@@ -126,18 +126,21 @@ def test_in_real_mpv():
             if live:
                 break
             time.sleep(0.1)
-        live_before_done = bool(live) and not os.path.exists(os.path.join(cache, "clip.srt"))
+        # the key is the file name and a short code from its size
+        transcript = lambda: glob.glob(os.path.join(cache, "clip-*.srt"))
+        live_before_done = bool(live) and not [t for t in transcript() if not t.endswith(".live.srt")]
         open(release, "w").close()
         deadline = time.time() + 30
         tracks = []
         while time.time() < deadline:
             tracks = [t.get("title") for t in ipc(sock, "get_property", "track-list")["data"] if t["type"] == "sub"]
-            if os.path.exists(os.path.join(cache, "clip.Spanish.done")) and os.path.exists(os.path.join(cache, "clip.speakers.txt")):
+            if glob.glob(os.path.join(cache, "clip-*.Spanish.done")) and glob.glob(os.path.join(cache, "clip-*.speakers.txt")):
                 break
             time.sleep(0.3)
         ass = ""
-        if os.path.exists(os.path.join(cache, "clip.Spanish.ass")):
-            ass = open(os.path.join(cache, "clip.Spanish.ass"), encoding="utf-8").read()
+        drawn = glob.glob(os.path.join(cache, "clip-*.Spanish.ass"))
+        if drawn:
+            ass = open(drawn[0], encoding="utf-8").read()
         whisper_args = json.loads(open(os.path.join(home, "whisper.log")).readline()) if os.path.exists(os.path.join(home, "whisper.log")) else []
 
         # answer a line by typing, the way a person would

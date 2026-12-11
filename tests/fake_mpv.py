@@ -459,7 +459,12 @@ class Player:
 
     def finish_whisper(self, cues, ok=True, killed=False):
         if cues is not None:
-            with open(os.path.join(self.cache, VIDEO + ".srt"), "w", encoding="utf-8") as f:
+            # where the real programs write it: the output folder, named after the input file
+            out = self.whisper_args[self.whisper_args.index("--output_dir") + 1]
+            program = next(i for i, a in enumerate(self.whisper_args)
+                           if os.path.basename(a).startswith(("whisper-ctranslate2", "faster-whisper-xxl")))
+            stem = os.path.splitext(os.path.basename(self.whisper_args[program + 1]))[0]
+            with open(os.path.join(out, stem + ".srt"), "w", encoding="utf-8") as f:
                 for n, (a, b, text) in enumerate(cues, 1):
                     f.write(f"{n}\n{stamp(a)} --> {stamp(b)}\n{text}\n\n")
         cb, self.whisper = self.whisper, None
