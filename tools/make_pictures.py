@@ -61,14 +61,31 @@ def background(path):
     img.save(path)
 
 
-def draw(bg, ass_files, at, path, size=(1280, 720)):
+def draw(bg, ass_files, at, path, size=(1280, 720), fonts=None):
     """The frame at `at` seconds, with each .ass file drawn on top."""
-    chain = ",".join(f"ass='{a}'" for a in ass_files)
+    chain = ",".join(f"ass='{a}'" + (f":fontsdir='{fonts}'" if fonts else "") for a in ass_files)
     big = path + ".big.png"
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-loop", "1", "-framerate", "5", "-t", str(at + 1), "-i", bg,
                     "-vf", chain, "-ss", str(at), "-frames:v", "1", big], check=True)
     Image.open(big).convert("RGB").resize(size, Image.LANCZOS).save(path, quality=88, optimize=True)
     os.remove(big)
+
+
+def clip(bg, subs, seconds, path):
+    """The conversation playing, as a short looping animation."""
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-loop", "1", "-framerate", "10", "-t", str(seconds), "-i", bg,
+                    "-vf", f"ass='{subs}',scale=960:-1:flags=lanczos", "-c:v", "libwebp_anim", "-lossless", "0",
+                    "-quality", "80", "-loop", "0", path], check=True)
+
+
+def dyslexia_font(folder):
+    """OpenDyslexic, as the installer would add it, so that picture shows the real thing."""
+    import urllib.request
+    os.makedirs(folder, exist_ok=True)
+    for name in ("OpenDyslexic-Regular.otf", "OpenDyslexic-Bold.otf"):
+        urllib.request.urlretrieve("https://raw.githubusercontent.com/antijingoist/opendyslexic/main/compiled/" + name,
+                                   os.path.join(folder, name))
+    return folder
 
 
 def box_ass(events, path):
@@ -114,6 +131,22 @@ def card(p, still, path):
         page.screenshot(path=path, full_page=True)
         browser.close()
     os.remove(page_file)
+
+
+def on_table(bg, card_png, path):
+    """The card, with a soft shadow, on the darkened scene, 1280 by 720."""
+    scene = Image.open(bg).convert("RGB").resize((1280, 720), Image.LANCZOS)
+    scene = Image.blend(scene, Image.new("RGB", scene.size, (12, 10, 8)), 0.45)
+    shot = Image.open(card_png).convert("RGB")
+    h = 640
+    shot = shot.resize((round(shot.width * h / shot.height), h), Image.LANCZOS)
+    x, y = (1280 - shot.width) // 2, (720 - h) // 2
+    shadow = Image.new("L", (1280, 720), 0)
+    ImageDraw.Draw(shadow).rectangle((x + 6, y + 14, x + shot.width + 6, y + h + 14), fill=170)
+    shadow = shadow.filter(ImageFilter.GaussianBlur(18))
+    scene = Image.composite(Image.new("RGB", scene.size, (0, 0, 0)), scene, shadow)
+    scene.paste(shot, (x, y))
+    scene.save(path, quality=90, optimize=True)
 
 
 def social(bg, path):
@@ -164,8 +197,10 @@ def main():
     with open(subs, "w", encoding="utf-8") as f:
         f.write(p.ass("English"))
 
-    # 1. the subtitles: Marco's answer, in both languages
+    # 1. the subtitles: Marco's answer, in both languages, and the whole
+    # conversation playing for the top of the README
     draw(bg, [subs], SECONDS * 1 + 1.5, os.path.join(OUT, "subtitles.jpg"))
+    clip(bg, subs, SECONDS * len(LINES), os.path.join(OUT, "conversation.webp"))
 
     # 2. looking up a word in that line
     p.split_reply = "Todavía\nno\npero\ndicen\nque\nes\nel\nmejor\ndel\nbarrio"
@@ -180,11 +215,14 @@ def main():
     box_ass(p.L.globals().panels["panel"], box)
     draw(bg, [box], SECONDS * 1 + 1.5, os.path.join(OUT, "lookup.jpg"))
 
-    # 3. ...which makes a flashcard
+    # 3. ...which makes a flashcard, shown lying on the same scene so it
+    # sits in the README grid next to the others
     p.press("f")
     still = os.path.join(tmp, "still.jpg")
     Image.open(bg).resize((640, 360), Image.LANCZOS).save(still, quality=88)
-    card(p, still, os.path.join(OUT, "flashcard.png"))
+    shot = os.path.join(tmp, "card.png")
+    card(p, still, shot)
+    on_table(bg, shot, os.path.join(OUT, "flashcard.jpg"))
     p.press("ESC")
 
     # 4. answering Marco's question, and the marks for it
@@ -200,7 +238,18 @@ def main():
     box_ass(p.L.globals().panels["panel"], box)
     draw(bg, [box], SECONDS * 2 + 2.5, os.path.join(OUT, "answer.jpg"))
 
-    # 5. for GitHub's social preview (Settings > General > Social preview)
+    # 5. the same line in the dyslexia-friendly mode, with large text
+    p.action("mode", "dyslexia")
+    p.action("mode", "large_text")
+    p.run()
+    easy = os.path.join(tmp, "easy.ass")
+    with open(easy, "w", encoding="utf-8") as f:
+        f.write(p.ass("English"))
+    draw(bg, [easy], SECONDS * 3 + 1.5, os.path.join(OUT, "accessibility.jpg"), fonts=dyslexia_font(os.path.join(tmp, "fonts")))
+    p.action("mode", "dyslexia")
+    p.action("mode", "large_text")
+
+    # 6. for GitHub's social preview (Settings > General > Social preview)
     social(bg, os.path.join(OUT, "social-preview.jpg"))
 
     print("Pictures written to", OUT)

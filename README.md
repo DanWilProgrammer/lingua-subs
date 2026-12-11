@@ -1,39 +1,76 @@
-# lingua-subs
+<p align="center">
+  <img src="docs/images/logo.svg" width="88" alt="">
+</p>
 
-[![checks](https://github.com/DanWilProgrammer/lingua-subs/actions/workflows/checks.yml/badge.svg)](https://github.com/DanWilProgrammer/lingua-subs/actions/workflows/checks.yml)
+<h1 align="center">lingua-subs</h1>
 
-AI subtitles for mpv, in two languages at once, for learning a language from the videos you already watch.
+<p align="center">
+  AI subtitles for mpv in two languages at once,<br>
+  for learning a language from the videos you already watch.
+</p>
 
-![A scene with Marco's line in English, in his colour, and the Spanish he actually said underneath](docs/images/subtitles.jpg)
+<p align="center">
+  <a href="https://github.com/DanWilProgrammer/lingua-subs/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/DanWilProgrammer/lingua-subs?style=flat-square&label=release&color=ffd56b&labelColor=1b1d2a"></a>
+  <a href="https://github.com/DanWilProgrammer/lingua-subs/actions/workflows/checks.yml"><img alt="Checks" src="https://img.shields.io/github/actions/workflow/status/DanWilProgrammer/lingua-subs/checks.yml?branch=main&style=flat-square&label=checks&labelColor=1b1d2a"></a>
+  <img alt="Runs on Windows, Linux and macOS" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-e9e6df?style=flat-square&labelColor=1b1d2a">
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-e9e6df?style=flat-square&labelColor=1b1d2a"></a>
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> &nbsp;·&nbsp;
+  <a href="#using-it">Using it</a> &nbsp;·&nbsp;
+  <a href="#questions">Questions</a> &nbsp;·&nbsp;
+  <a href="docs">Guides</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/conversation.webp" width="100%" alt="A short conversation in Spanish playing in mpv, each line in English above the Spanish that was said, every speaker in their own colour">
+</p>
 
 Open a video, press Alt+G and pick a language. Whisper writes the subtitles on your own computer while the video plays, an AI service of your choice translates them, and you see both: the translation on top and what was actually said underneath. Each person gets their own colour, and their name once the video makes it clear who they are.
 
-It works with anything mpv can play: files on your computer, YouTube, and the many other sites [yt-dlp](https://github.com/yt-dlp/yt-dlp) knows. If you've used Language Reactor in a browser, it's the same idea for everything you watch in mpv. Windows ([mpv](https://mpv.io) or [mpv.net](https://github.com/mpvnet-player/mpv.net)), Linux and macOS.
+It works with anything mpv can play: files on your computer, YouTube, and the many other sites [yt-dlp](https://github.com/yt-dlp/yt-dlp) knows. If you've used Language Reactor in a browser, it's the same idea for everything you watch in mpv, or [mpv.net](https://github.com/mpvnet-player/mpv.net) on Windows.
 
 ## What you can do with it
 
-Watch with dual subtitles, or the original only, and hide the translation with one key when you want to test yourself. Go back a line, hear it again, slow down, or have the video pause after every line.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/lookup.jpg" alt="Looking up the word barrio: its meaning, dictionary form, an example, and buttons to make a flashcard"><br>
+      <b>Look up a word</b><br>
+      Pick any word in the line on screen for its meaning, dictionary form and an example sentence.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/flashcard.jpg" alt="An Anki card for barrio, laid out like a dictionary entry, with the line from the video and a still of the scene"><br>
+      <b>Make it a flashcard</b><br>
+      Cards go to Anki with the line from the video, a still of the scene and, if you like, the sound. A deck per video, sorted by language.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/answer.jpg" alt="A typed answer marked out of 10 for grammar, vocabulary, sounding native and fitting the moment, with the mistakes and a better version"><br>
+      <b>Answer what was said</b><br>
+      Type or speak a reply and get marked on grammar, vocabulary and how natural it sounds, with your mistakes and how a native speaker would put it.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/accessibility.jpg" alt="Subtitles in the dyslexia-friendly and large text modes: OpenDyslexic, bigger letters, wider spacing and a dark box behind the text"><br>
+      <b>Easy to read</b><br>
+      Modes for colour blindness, dyslexia, low vision and slow reading, right in the main menu.
+    </td>
+  </tr>
+</table>
 
-Switch on word lookup in the menu and you can pick any word in the line on screen to get its meaning, the dictionary form and an example sentence, and one more key turns it into a flashcard. Cards go to Anki with the line from the video, a still of the scene and, if you want, the audio, sorted into a deck per video. Other flashcard apps can import them from a file instead.
-
-Press Alt+A to answer what someone just said, typing or speaking. It marks your answer for grammar, vocabulary and how natural it sounds, points out the mistakes, and shows how a native speaker would say it.
-
-There are modes for colour blindness, dyslexia, low vision and slow reading, right in the main menu.
-
-<p>
-<img src="docs/images/lookup.jpg" width="49%" alt="Looking up the word barrio: its meaning, dictionary form, an example, and buttons to make a flashcard">
-<img src="docs/images/answer.jpg" width="49%" alt="An answer marked out of 10 for grammar, vocabulary, sounding native and fitting the moment, with the mistakes and a better version">
-</p>
+You can also hide the translation with one key to test yourself, go back a line, hear it again, slow down, or have the video pause after every line.
 
 ## Install
 
-On Windows, open PowerShell (press the Windows key, type *PowerShell*, press Enter) and paste this line:
+On **Windows**, open PowerShell (press the Windows key, type *PowerShell*, press Enter) and paste:
 
 ```powershell
 irm https://raw.githubusercontent.com/DanWilProgrammer/lingua-subs/main/install/install.ps1 | iex
 ```
 
-On Linux and macOS, paste this into a terminal:
+On **Linux and macOS**, paste this into a terminal:
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/DanWilProgrammer/lingua-subs/main/install/install.sh)"
@@ -41,7 +78,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/DanWilProgrammer/lingua-
 
 The installer finds mpv, downloads the speech-to-text program and helps you add a translation service, free ones first. It asks a few questions on the way, and most of the time goes into downloading. Run it again whenever you want to update; your settings stay as they are.
 
-Prefer to read the script before running it, or install by hand? See [docs/install.md](docs/install.md).
+Prefer to read the script first, or install by hand? See [the install guide](docs/install.md).
 
 ## Using it
 
@@ -68,38 +105,70 @@ You don't have to set anything up before you start. Accessibility is right in th
 
 ## Questions
 
-**Does it cost anything?**
-lingua-subs is free. Speech-to-text runs on your own computer, so that is free too. Translation needs an AI service: Google Gemini, Groq, Cerebras, Mistral and OpenRouter all have free tiers. Add a few and when one reaches its limit the next takes over. You can also run a model on your own computer with Ollama or LM Studio and not use any online service. See [docs/services.md](docs/services.md).
+<details>
+<summary><b>Does it cost anything?</b></summary>
+<br>
 
-**Do I need a powerful computer?**
+lingua-subs is free. Speech-to-text runs on your own computer, so that is free too. Translation needs an AI service: Google Gemini, Groq, Cerebras, Mistral and OpenRouter all have free tiers. Add a few, and when one reaches its limit the next takes over. You can also run a model on your own computer with Ollama or LM Studio and not use any online service. See [translation services](docs/services.md).
+
+</details>
+
+<details>
+<summary><b>Do I need a powerful computer?</b></summary>
+<br>
+
 No. With an NVIDIA graphics card it uses the largest, most accurate speech model. Without one it uses a smaller model on the processor, which is less accurate and usually still keeps up with the video.
 
-**Which languages?**
+</details>
+
+<details>
+<summary><b>Which languages?</b></summary>
+<br>
+
 Speech is recognised in the 99 languages Whisper knows. Translation goes into 120 languages, plus Latin, Ancient Greek and 20 more ancient languages if you switch them on.
 
-**Does it work with Netflix or Disney+?**
-No. lingua-subs works inside mpv, and mpv cannot play services with copy protection.
+</details>
 
-**What leaves my computer?**
-Never the audio or video. Only the text of the subtitles goes to the translation service you picked, and nothing at all if you use a local model. Details in [docs/privacy.md](docs/privacy.md).
+<details>
+<summary><b>Does it work with Netflix or Disney+?</b></summary>
+<br>
 
-**Something doesn't work.**
-Try Alt+G > Help > Check my setup first, then [docs/troubleshooting.md](docs/troubleshooting.md). If you are still stuck, [open an issue](https://github.com/DanWilProgrammer/lingua-subs/issues) and paste the report from Check my setup.
+No. lingua-subs works inside mpv, and mpv can't play services with copy protection.
 
-## More
+</details>
 
-- [Installing](docs/install.md) on each system, by hand, updating and removing
-- [Translation services](docs/services.md): free, paid and local, and how keys are kept safe
-- [Speakers](docs/speakers.md): colours, names, and fixing lines given to the wrong person
-- [Studying](docs/studying.md): testing yourself, answering, word lookup, Anki and other flashcard apps
-- [Looks and accessibility](docs/looks.md): themes you can share, and the accessibility modes
-- [Privacy](docs/privacy.md): what stays on your computer
-- [Troubleshooting](docs/troubleshooting.md)
-- [Every setting](lingua_subs.conf.example), each one explained
-- [Working on lingua-subs](CONTRIBUTING.md)
+<details>
+<summary><b>What leaves my computer?</b></summary>
+<br>
+
+Never the audio or video. Only the text of the subtitles goes to the translation service you picked, and nothing at all if you use a local model. Details in [privacy](docs/privacy.md).
+
+</details>
+
+<details>
+<summary><b>Something doesn't work</b></summary>
+<br>
+
+Try Alt+G > Help > Check my setup first, then [troubleshooting](docs/troubleshooting.md). If you're still stuck, [open an issue](https://github.com/DanWilProgrammer/lingua-subs/issues) and paste the report from Check my setup.
+
+</details>
+
+## Guides
+
+| Guide | What's in it |
+| --- | --- |
+| [Installing](docs/install.md) | On each system, by hand, updating and removing |
+| [Translation services](docs/services.md) | Free, paid and local, and how keys are kept safe |
+| [Speakers](docs/speakers.md) | Colours, names, and fixing lines given to the wrong person |
+| [Studying](docs/studying.md) | Testing yourself, answering, word lookup, Anki and other flashcard apps |
+| [Looks and accessibility](docs/looks.md) | Themes you can share, and the accessibility modes |
+| [Privacy](docs/privacy.md) | What stays on your computer |
+| [Troubleshooting](docs/troubleshooting.md) | Messages and what to do about them |
+| [Every setting](lingua_subs.conf.example) | Each one explained |
+| [Working on lingua-subs](.github/CONTRIBUTING.md) | How it's built, and how to test a change |
 
 ## Credits
 
-lingua-subs started as a fork of [mpv-sub-fastwhisper](https://github.com/dyphire/mpv-sub-fastwhisper) by dyphire. Speech-to-text is done by [Faster-Whisper-XXL](https://github.com/Purfview/whisper-standalone-win) or [whisper-ctranslate2](https://github.com/Softcatala/whisper-ctranslate2). The menu looks best with [uosc](https://github.com/tomasklaen/uosc). The dyslexia mode uses [OpenDyslexic](https://opendyslexic.org).
+lingua-subs started as a fork of [mpv-sub-fastwhisper](https://github.com/dyphire/mpv-sub-fastwhisper) by dyphire. Speech-to-text is done by [Faster-Whisper-XXL](https://github.com/Purfview/whisper-standalone-win) or [whisper-ctranslate2](https://github.com/Softcatala/whisper-ctranslate2). The menu looks best with [uosc](https://github.com/tomasklaen/uosc), and the dyslexia mode uses [OpenDyslexic](https://opendyslexic.org).
 
-MIT licensed. See [LICENSE](LICENSE).
+Released under the [MIT licence](LICENSE).

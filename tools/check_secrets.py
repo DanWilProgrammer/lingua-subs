@@ -94,7 +94,7 @@ def main(args):
             if author.endswith("users.noreply.github.com>"):
                 print(f"  {author}  (private address)")
             else:
-                print(f"  {author}  - this address will be public; fine if it already is, otherwise see CONTRIBUTING.md")
+                print(f"  {author}  - this address will be public; fine if it already is, otherwise see .github/CONTRIBUTING.md")
                 flag("warning", f"commit email that becomes public: {author}")
 
     for p in problems:
