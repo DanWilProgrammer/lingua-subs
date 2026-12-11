@@ -7,12 +7,13 @@ on:
 
 jobs:
   tests:
-    # Linux and macOS run the same tests; on macOS the installers also
-    # meet the old bash 3.2 that Macs ship.
+    # The same tests on all three systems. On Windows the plugin takes its
+    # Windows paths (folders, programs, the microphone); on macOS the
+    # installers meet the old bash 3.2 that Macs ship.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6

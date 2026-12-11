@@ -131,9 +131,9 @@ def test_storage_and_platform():
           lua(p, "local t = os.time(); return S.from_now(t + 30), S.from_now(t + 44 * 60), S.from_now(t + 3600), S.from_now(t + 3 * 3600), S.from_now(t + 23 * 3600)")
           == ("in a minute", "in 44 minutes", "in about an hour", "in about 3 hours", "in about a day"))
     check("sizes in words", lua(p, "return S.describe_size(500), S.describe_size(3 * 1048576)") == ("1 KB", "3.0 MB"))
+    paths = lua(p, "local P = S.platform; return P.absolute('/a/b.mkv'), P.absolute('C:\\\\x.mkv'), P.absolute('https://x.y/z'), P.absolute('clip.mkv')")
     check("absolute paths stay, relative ones get the folder mpv started in",
-          lua(p, "local P = S.platform; return P.absolute('/a/b.mkv'), P.absolute('C:\\\\x.mkv'), P.absolute('https://x.y/z'), P.absolute('clip.mkv')")
-          == ("/a/b.mkv", "C:\\x.mkv", "https://x.y/z", os.path.join(p.conf_dir, "clip.mkv")))
+          paths[:3] == ("/a/b.mkv", "C:\\x.mkv", "https://x.y/z") and os.path.normpath(paths[3]) == os.path.join(p.conf_dir, "clip.mkv"), paths)
     check("Whisper's refusal of an option is recognised", lua(p, "return S.refused_options('error: unrecognized arguments: --beep_off') ~= false"))
     lua(p, "S.find_language('vid', \"Detected language 'japanese' with probability 0.9\")")
     check("the detected language is stored by its proper name", lua(p, "return S.spoken_language('vid')") == "Japanese")

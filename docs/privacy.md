@@ -29,7 +29,7 @@ The files then only say `dpapi:...` or `keychain:<name>`. Keys are unlocked when
 
 **Keys never appear on a command line.** mpv writes every program it starts, with all its options, into its log. So keys reach curl through a temporary file that is deleted as soon as the request is done.
 
-The same goes for the Hugging Face token. whisper-ctranslate2 only accepts it on its command line, so a small shell step reads it from a file that is deleted at once, and mpv's log never contains it. While whisper-ctranslate2 runs, its own command line does hold the token, which other programs on your computer could see. Use a token with *Read* access only.
+The same goes for the Hugging Face token. whisper-ctranslate2 only accepts it on its command line, so a small shell step reads it from a file that is deleted at once, and mpv's log never contains it. While whisper-ctranslate2 runs, its own command line does hold the token, which other programs on your computer could see. On Windows there is no such shell step, so the token is also in mpv's log there; Windows uses Faster-Whisper-XXL by default, which needs no token. Use a token with *Read* access only.
 
 **Spending cap.** `max_requests_per_day` stops online requests once the number is reached. Alt+I shows today's count.
 

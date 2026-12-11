@@ -1,5 +1,5 @@
 """Word lookup, flashcards and the This video menu."""
-import os, re, time
+import os, re, sys, time
 
 from fake_mpv import Player, VIDEO, check, fresh_home
 from sample_video import final_cues, watched_video
@@ -8,7 +8,8 @@ from sample_video import final_cues, watched_video
 def test_lookup_and_anki():
     print("word lookup and Anki")
     p = watched_video()
-    q = Player(p.home)
+    # on Windows Anki is looked for in Program Files, which the tests can't fake
+    q = Player(p.home, conf="anki_path=anki\n" if sys.platform == "win32" else "")
     q.lua('fire("file-loaded")'); q.run()
     q.lua("time_pos = 0.5")
     q.key("lookup")
