@@ -85,6 +85,27 @@ function P.find(names, extra)
     end
 end
 
+-- Whether a program can be started, without starting it: newer mpv logs
+-- every program that fails to start as an error. A bare name is looked for
+-- on PATH, and on Windows also next to mpv.exe, where Windows looks first.
+-- Unsure (nil) on Windows when it is in none of those, since Windows has a
+-- few more places of its own.
+function P.can_run(program)
+    if program:find("[/\\]") then return P.exists(program) end
+    local sep = P.windows and ";" or ":"
+    local names = P.windows and { program .. ".exe", program .. ".cmd", program .. ".bat", program } or { program }
+    local dirs = {}
+    for dir in (os.getenv("PATH") or ""):gmatch("[^" .. sep .. "]+") do dirs[#dirs + 1] = dir end
+    if P.windows then dirs[#dirs + 1] = P.expand("~~exe_dir/") end
+    for _, dir in ipairs(dirs) do
+        for _, name in ipairs(names) do
+            if P.exists(utils.join_path(dir, name)) then return true end
+        end
+    end
+    if P.windows then return nil end
+    return false
+end
+
 -- show a file in the system's file manager
 function P.reveal(path)
     local args

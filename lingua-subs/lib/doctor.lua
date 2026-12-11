@@ -17,6 +17,7 @@ local actions = S.actions
 
 -- run a program briefly: done(ok, output); a program that hangs counts as failed
 local function try(args, done)
+    if P.can_run(args[1]) == false then return done(false, "not found") end
     local finished = false
     local handle
     local timer = mp.add_timeout(25, function()

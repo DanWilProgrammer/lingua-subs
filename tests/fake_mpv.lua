@@ -6,6 +6,13 @@ osd, messages, bindings, events, hooks, timers, tracks = {}, {}, {}, {}, {}, {},
 keys, binding_flags, panels, paused = {}, {}, {}, false
 clock, next_id, sid, time_pos = 0, 1, nil, 0
 local function split_path(p) local d, f = p:match("^(.*[/\\])([^/\\]*)$"); if not d then return "", p end; return d, f end
+-- PATH is the test's folder of stand-in programs
+local real_getenv = os.getenv
+os.getenv = function(name)
+    if name == "PATH" and FAKE_PATH then return FAKE_PATH end
+    return real_getenv(name)
+end
+
 -- the wall clock, which tests can move on (see Player.later)
 local real_time = os.time
 time_shift = 0
