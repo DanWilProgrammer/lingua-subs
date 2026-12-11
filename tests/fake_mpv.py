@@ -77,6 +77,7 @@ class Player:
         self.lookup_reply = "MEANING: the first letter\nBASE: xalpha (noun)\nEXAMPLE: xalpha xis xgood.\nTRANSLATION: Alpha is good."
         self.split_reply = "今日\nは\nいい\n天気"
         self.translations = {}      # original line -> its translation
+        self.left_out = {}          # original line -> how many more answers leave it out
         self.whisper = None         # pending whisper callback
         self.whisper_args = None
         self.menus = []
@@ -251,6 +252,9 @@ class Player:
                 lab = re.match(r"\[SPEAKER_\d+\]: ", rest)
                 lab = lab.group(0) if lab else ""
                 txt = rest[len(lab):]
+                if self.left_out.get(txt):
+                    self.left_out[txt] -= 1
+                    continue
                 if txt in self.translations:
                     out.append(f"{ts} | {lab}{txt} || {lab}{self.translations[txt]}")
                     continue

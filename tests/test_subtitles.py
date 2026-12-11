@@ -155,3 +155,24 @@ def test_tidy():
     d = [re.sub(r"^[^:]+: ", "", re.sub(r"{[^}]*}", "", x)) for x in p.lines()]
     check("dangling sentence start moves on, fragments join, empty cue dropped",
           d == ["I really like that.", "I'm going home now and then to bed.", "2024"], d)
+
+
+def test_stubborn_lines():
+    print("a line the model keeps leaving out")
+    p = Player(fresh_home())
+    p.action("start", "none")
+    cues = final_cues(10)
+    p.finish_whisper(cues)
+    missing = cues[4][2].split(": ", 1)[-1]
+    p.left_out = {missing: 2}
+    p.action("start", "Spanish")
+    shown = p.lines("Spanish")
+    check("it is tried again in a later batch and gets translated after all",
+          any(missing.capitalize() in l and "x" + missing.split()[0] in l for l in shown) and len(shown) == 10, shown)
+    q = Player(fresh_home())
+    q.action("start", "none")
+    q.finish_whisper(cues)
+    q.left_out = {missing: 9}
+    q.action("start", "Spanish")
+    check("one that never comes back is shown untranslated, and translation still finishes",
+          os.path.exists(os.path.join(q.cache, VIDEO + ".Spanish.done")) and q.count("translate") == 4, q.count("translate"))

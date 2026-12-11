@@ -7,7 +7,7 @@ First release.
 - Works with mpv on Windows, Linux (Arch, Debian, Ubuntu, Fedora...) and macOS, and with mpv.net on Windows.
 - Subtitles for any video, local or streamed, with Faster-Whisper-XXL or whisper-ctranslate2. The first lines appear while the rest is still being transcribed.
 - Translation into 120 languages with any OpenAI-compatible service, free, paid or local. Models are tried in order and skipped until their free quota comes back; when all have run out, translation carries on by itself once the first is back. Overloaded models get a rest instead of being dropped, and a service that says how long to wait is waited for exactly that long. Latin, Ancient Greek and 20 more ancient languages when switched on.
-- Bilingual, line-by-line subtitles with punctuation-corrected originals.
+- Bilingual, line-by-line subtitles with punctuation-corrected originals. A line the model gets wrong is asked for again, then once more in a later batch, before it is shown untranslated; an empty answer never takes a model out of use.
 - Speaker colours and names. A name is only shown when the transcript proves it, names are remembered per channel, and lines given to the wrong person can be fixed in two clicks.
 - Accessibility modes: colour-blind friendly, dyslexia friendly, high contrast, large text, extra reading time.
 - Themes that can be shared, and a colour per speaker that can be chosen in the menu.
