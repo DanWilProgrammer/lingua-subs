@@ -152,4 +152,4 @@ GitHub runs every test on Linux and macOS for each push. It also runs shellcheck
 2. `python3 tools/check_secrets.py` finds nothing.
 3. Raise `S.VERSION` in `lib/settings.lua`, and add a section with the same number at the top of `CHANGELOG.md`. A test checks that they match.
 4. If something on screen changed, run `python3 tools/make_pictures.py` so the README shows it.
-5. Commit, tag (`git tag v1.1.0`), and push with `--tags`. GitHub then makes the release, with a zip and the notes from the changelog.
+5. Commit and push, then press *Run workflow* under Actions > release. That makes the tag and the release, with a zip and the notes from the changelog. Pushing a tag yourself (`git tag v1.1.0`, then `git push --tags`) does the same.

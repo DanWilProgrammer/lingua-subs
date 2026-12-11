@@ -1,10 +1,13 @@
-# Push a tag such as v1.0.1 and this puts a release on GitHub, with a zip
-# of everything and the notes for that version from CHANGELOG.md.
+# Makes a release on GitHub, with a zip of everything and the notes for
+# that version from CHANGELOG.md. Either push a tag such as v1.0.1, or
+# press "Run workflow" under Actions > release: that releases the version
+# in lingua-subs/lib/settings.lua and makes the tag for it.
 name: release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,15 +15,30 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
+      - name: Which version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="v$(sed -n 's/^S.VERSION = "\(.*\)"/\1/p' lingua-subs/lib/settings.lua)"
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
       - name: Zip
-        run: git archive --format=zip --prefix=lingua-subs/ -o "lingua-subs-${GITHUB_REF_NAME}.zip" HEAD
+        run: git archive --format=zip --prefix=lingua-subs/ -o "lingua-subs-$TAG.zip" HEAD
       - name: Notes from the changelog
         run: |
-          awk -v v="${GITHUB_REF_NAME#v}" '$0 == "## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          awk -v v="$VERSION" '$0 == "## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "See CHANGELOG.md." > notes.md
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "lingua-subs-${GITHUB_REF_NAME}.zip" --title "lingua-subs ${GITHUB_REF_NAME#v}" --notes-file notes.md
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "lingua-subs-$TAG.zip" --clobber
+          else
+            gh release create "$TAG" "lingua-subs-$TAG.zip" --target "$GITHUB_SHA" --title "lingua-subs $VERSION" --notes-file notes.md
+          fi
