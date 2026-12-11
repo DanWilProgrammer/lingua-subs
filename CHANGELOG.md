@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- Better at naming people in films, cartoons and games. In a well-known story, a character can be recognised by what they say, as long as that voice really says the line. This is never used for real people.
+- A name now counts when the same voice keeps talking for another line or two before the other person answers, which happens all the time in a real conversation. A quote the AI shortens with "..." counts too.
+- "Miss", "Mr", "Captain", "The" and other words in front of a name are no longer enough on their own: "I miss you" does not prove someone is Miss Holloway.
+- The speakers message names who was found and counts the rest ("Rex, Vega and 3 more without a name") instead of listing "Speaker 4, Speaker 5, Speaker 6".
+- Messages no longer sit on top of uosc's title bar. In full screen and borderless windows they move just below it, and uosc's own setting is respected.
+
 ## 1.0.0
 
 First release.

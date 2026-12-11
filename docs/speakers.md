@@ -9,8 +9,9 @@ After transcribing, one AI request reads the transcript and suggests a name for 
 - Someone is called by that name and that same voice answers. For example, *"Maya, what do you think?"* followed by an answer from that voice.
 - The voice introduces itself. For example, *"I'm Theo"*.
 - The voice does almost all of the talking and the name is in the video's title, channel or description. This covers the presenter of a one-person channel.
+- In a well-known film, series or game, the AI can recognise a character by what they say, like the Heavy going on about his sandvich. The line it points to has to be one this voice really says. This is never used for real people.
 
-Anything weaker is shown as *Speaker 1*, *Speaker 2* and so on. That is better than a confident wrong name. A name the AI made up, or one that only looks a little like a word in the transcript, does not count as proof.
+Names count as said when Whisper splits a sentence over two or three lines, and the AI may shorten a quote with "...". Anything weaker is shown as *Speaker 1*, *Speaker 2* and so on. That is better than a confident wrong name. A name the AI made up, or one that only looks a little like a word in the transcript, does not count as proof.
 
 When you correct a name, or one is proven, it is remembered for that channel. The next video of the same show starts out knowing its people. That memory is kept in `script-opts/lingua_subs_people.json` on your computer.
 

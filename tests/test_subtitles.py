@@ -44,7 +44,7 @@ def test_saved_and_toggles():
     q.key("names")
     check("names key hides names without a request", "Maya:" not in q.ass("Dutch") and len(q.requests) == 0, q.osd()[-1])
     q.key("names")
-    check("names key shows them again", "Maya:" in q.lines("Dutch")[0] and q.osd()[-1] == "Speaker names: ON - Maya, Theo", q.osd()[-1])
+    check("names key shows them again", "Maya:" in q.lines("Dutch")[0] and q.osd()[-1] == "Speaker names: ON - Maya and Theo", q.osd()[-1])
     q.lua("time_pos = 2.5")
     q.action("fix", "SPEAKER_00")
     d = q.lines("Dutch")

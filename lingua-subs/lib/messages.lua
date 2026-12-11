@@ -18,6 +18,28 @@ function S.message_position()
     return S.state.message_position or o.message_position
 end
 
+-- uosc draws its title bar in the same corner: in full screen and in
+-- windows without a border, unless uosc.conf says otherwise
+local uosc_top_bar
+
+local function title_bar_showing()
+    if not (S.has_uosc and S.has_uosc()) then return false end
+    if not uosc_top_bar then
+        uosc_top_bar = "no-border"
+        local f = io.open(mp.command_native({ "expand-path", "~~/script-opts/uosc.conf" }) or "", "r")
+        if f then
+            for line in f:lines() do
+                uosc_top_bar = line:match("^%s*top_bar%s*=%s*([%w-]+)") or uosc_top_bar
+            end
+            f:close()
+        end
+    end
+    if uosc_top_bar == "never" then return false end
+    if uosc_top_bar == "always" then return true end
+    return mp.get_property("fullscreen") == "yes" or mp.get_property("border") == "no"
+        or mp.get_property("title-bar") == "no"
+end
+
 -- alignment and position in a 720-pixel-high canvas, like mpv's own OSD
 local function place()
     local w, h = mp.get_osd_size()
@@ -26,7 +48,7 @@ local function place()
     local my = mp.get_property_number("osd-margin-y", 22)
     local where = S.message_position()
     if where == "top-right" then return 9, width - mx, my end
-    if where == "below-title-bar" then return 7, mx, 86 end
+    if where == "below-title-bar" or where == "auto" and title_bar_showing() then return 7, mx, math.max(my, 86) end
     return 7, mx, my
 end
 

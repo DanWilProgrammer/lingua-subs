@@ -76,6 +76,12 @@ def test_messages():
     banner = lambda: p.L.eval("last_overlay")
     p.key("hide-translation")
     check("top left by default, exactly at mpv's own margins", "\\an7\\pos(25,22)" in banner(), banner()[:60])
+    p.set_prop("fullscreen", "yes")
+    p.key("hide-translation")
+    check("in full screen, out of the way of uosc's title bar", "\\an7\\pos(25,86)" in banner(), banner()[:60])
+    p.action("message-position", "top-left")
+    check("top left means top left when chosen", "\\an7\\pos(25,22)" in banner(), banner()[:60])
+    p.set_prop("fullscreen", "no")
     p.action("message-position", "top-right")
     check("top right when chosen", "\\an9\\pos(1255,22)" in banner(), banner()[:60])
     p.action("message-position", "below-title-bar")
@@ -98,6 +104,13 @@ def test_messages():
     q = Player(p.home)
     q.lua('fire("file-loaded")'); q.run()
     check("quiet mode is remembered", not any("Loaded saved" in o for o in q.osd()), q.osd())
+
+    r = Player(fresh_home())
+    with open(os.path.join(r.conf_dir, "script-opts", "uosc.conf"), "w") as f:
+        f.write("top_bar_size=40\ntop_bar=never\n")
+    r.set_prop("fullscreen", "yes")
+    r.key("hide-translation")
+    check("no title bar in uosc.conf, nothing to move for", "\\an7\\pos(25,22)" in r.L.eval("last_overlay"), r.L.eval("last_overlay")[:60])
 
 
 def test_box_follows_accessibility():

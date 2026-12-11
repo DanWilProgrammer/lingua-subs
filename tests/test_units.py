@@ -139,6 +139,19 @@ def test_storage_and_platform():
     check("the detected language is stored by its proper name", lua(p, "return S.spoken_language('vid')") == "Japanese")
 
 
+def test_speaker_summary():
+    print("units: the speakers message")
+    p = Player(fresh_home())
+    summary = lambda names: lua(p, "return S.names_summary({" + ", ".join(f"SPEAKER_0{i} = {n!r}" for i, n in enumerate(names)) + "})")
+    check("names found, each once", summary(["Maya", "Theo", "maya"]) == "Maya and Theo", summary(["Maya", "Theo", "maya"]))
+    check("voices without a name are counted, not listed",
+          summary(["Miss Pauling", "Soldier", "Speaker 3", "Speaker 4", "Speaker 5"]) == "Miss Pauling, Soldier and 3 more without a name",
+          summary(["Miss Pauling", "Soldier", "Speaker 3", "Speaker 4", "Speaker 5"]))
+    check("a long cast is cut short", summary(list("ABCDEFGH")) == "A, B, C, D, E and 3 more", summary(list("ABCDEFGH")))
+    check("no names at all", summary(["Speaker 1", "Speaker 2"]) == "2 voices, no names found", summary(["Speaker 1", "Speaker 2"]))
+    check("one voice without a name", summary(["Speaker 1"]) == "one voice, no name found", summary(["Speaker 1"]))
+
+
 def test_json():
     print("units: json.lua")
     p = Player(fresh_home())

@@ -47,3 +47,41 @@ def test_speaker_proof():
     r.finish_whisper([(i * 2, i * 2 + 2, "[SPEAKER_00]: " + sentence(i) + ".") for i in range(6)])
     names = open(os.path.join(r.cache, VIDEO + ".speakers.txt")).read()
     check("roles need no proof", "SPEAKER_00 = Narrator" in names, names)
+
+
+def test_names_in_a_story():
+    print("speaker names: films, cartoons and games")
+    p = Player(fresh_home())
+    p.video_info = {"title": "The Long Wait", "channel": "Story Shorts", "description": ""}
+    said = [
+        "[SPEAKER_00]: I think she is going to say yes this time.",
+        "[SPEAKER_02]: Nobody touches my sandwich while I am gone.",
+        "[SPEAKER_03]: I miss the old days, before all of this.",
+        # the name, the same voice going on in the next line, then the answer
+        "[SPEAKER_01]: Listen to me, Rex.",
+        "[SPEAKER_01]: You have to be patient with her.",
+        "[SPEAKER_00]: Patient? I have been patient for years.",
+        "[SPEAKER_02]: Captain Vega, I have been thinking all night about the plan.",
+        "[SPEAKER_01]: Then tell me what you have found.",
+        "[SPEAKER_04]: The machine is ready when you are.",
+        "[SPEAKER_00]: Let us go then.",
+        "[SPEAKER_04]: Mind the wires on the floor.",
+        "[SPEAKER_03]: Be careful, all of you.",
+    ]
+    p.names_reply = ("SPEAKER_00 = Rex | [SPEAKER_01]: Listen to me, Rex.\n"
+                     "SPEAKER_01 = Captain Vega | Captain Vega... about the plan\n"
+                     "SPEAKER_02 = Bruno | character: Nobody touches my sandwich\n"
+                     "SPEAKER_03 = Miss Holloway | I miss the old days\n"
+                     "SPEAKER_04 = Gus | character: I think she is going to say yes this time")
+    p.action("start", "none")
+    p.finish_whisper([(i * 2, i * 2 + 2, line) for i, line in enumerate(said)])
+    names = open(os.path.join(p.cache, VIDEO + ".speakers.txt")).read()
+    check("a name still counts when the same voice goes on for another line", "SPEAKER_00 = Rex" in names, names)
+    check("a quote shortened with ... still counts", "SPEAKER_01 = Captain Vega" in names, names)
+    check("a character is recognised by a line that voice really says", "SPEAKER_02 = Bruno" in names, names)
+    check("'I miss...' is not proof of being Miss Holloway", "SPEAKER_03 = Speaker 4" in names, names)
+    check("a character line said by someone else proves nothing", "SPEAKER_04 = Speaker 5" in names, names)
+    check("the message names who was found and counts the rest",
+          "Speakers: Rex, Captain Vega, Bruno and 2 more without a name" in p.osd(), p.osd()[-3:])
+    prompt = [r for r in p.requests if r[1] == "names"][0][2]["messages"][0]["content"]
+    check("the AI is told characters are for stories only", "character:" in prompt and "Never do this for real people" in prompt)

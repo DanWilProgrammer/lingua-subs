@@ -14,10 +14,10 @@ Alt+G ▸ *Accessibility*, right in the main menu. The modes can be combined, an
 
 ## Messages
 
-Messages such as *Translating to Spanish: 40%* appear in the top-left corner, in line with mpv's own messages.
+Messages such as *Translating to Spanish: 40%* appear in the top-left corner, in line with mpv's own messages. In full screen and borderless windows, where uosc shows its title bar, they sit just below it so the two never overlap.
 
 - **Alt+M** switches between all messages and only the important ones: problems, and answers to keys you pressed.
-- Alt+G ▸ *Settings* ▸ *Messages* moves them to the top right, or just below the title bar.
+- Alt+G ▸ *Settings* ▸ *Messages* moves them to the top right, or keeps them below the title bar all the time.
 - Now and then a one-line tip points out a feature, each tip only once. *Help* ▸ *Tips while you watch* turns them off.
 
 The settings for this are `message_position`, `messages` and `message_size`.
