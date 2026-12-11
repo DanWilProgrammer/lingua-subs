@@ -293,9 +293,10 @@ local function settings_menu()
         { id = "messages", title = "Messages", hint = S.quiet() and "only problems" or "all", icon = "chat", items = {
             { title = "Progress messages", hint = check(not S.quiet()) .. " - " .. S.key(o.key_messages),
                 action = { "messages" }, keep_open = true },
+            spot("auto", "Top left, moving down when the title bar shows"),
             spot("top-left", "Top left, where mpv shows its own"),
             spot("top-right", "Top right"),
-            spot("below-title-bar", "Top left, below the title bar"),
+            spot("below-title-bar", "Top left, always below the title bar"),
         } },
         keep_menu(),
         { title = "Ancient languages", hint = check(S.ancient_on()) .. " - Latin, Ancient Greek... rougher translations",

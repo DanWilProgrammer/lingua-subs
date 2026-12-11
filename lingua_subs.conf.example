@@ -165,8 +165,9 @@
 #panel_italics=yes
 
 ### Messages on screen ######################################################
-# top-left, top-right or below-title-bar (under uosc's title bar)
-#message_position=top-left
+# auto (top left, moving down when uosc's title bar is showing), top-left,
+# top-right or below-title-bar (always under uosc's title bar)
+#message_position=auto
 #message_size=28
 # all, or important: only problems and answers to keys you pressed.
 # The messages key switches between the two.

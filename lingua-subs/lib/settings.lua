@@ -10,7 +10,7 @@ local options = require "mp.options"
 local style = require "lib.style"
 local S = require "lib.shared"
 
-S.VERSION = "1.0.0"
+S.VERSION = "1.1.0"
 
 local o = {
     -- transcription
@@ -71,7 +71,7 @@ local o = {
     voice_model = "",               -- Whisper model for spoken answers, empty = the same as model
 
     -- messages on screen
-    message_position = "top-left",  -- top-left | top-right | below-title-bar
+    message_position = "auto",      -- auto | top-left | top-right | below-title-bar
     message_size = 28,
     messages = "all",               -- all | important (only problems and answers to key presses)
     tips = true,                    -- a short tip now and then, each shown once

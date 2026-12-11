@@ -32,16 +32,30 @@ local function speaker_lines(key)
 end
 S.speaker_lines = speaker_lines
 
--- "Maya, Theo": every person once, in label order
-function S.distinct_names(names)
-    local seen, out, labels = {}, {}, {}
+-- "Maya, Theo and 2 more without a name": every person once, in label
+-- order, and the voices nobody named only counted. A list of "Speaker 4,
+-- Speaker 5, Speaker 6" says nothing and fills the screen.
+function S.names_summary(names)
+    local labels, seen, found, unnamed = {}, {}, {}, 0
     for label in pairs(names) do labels[#labels + 1] = label end
     table.sort(labels)
     for _, label in ipairs(labels) do
         local name = names[label]
-        if not seen[name:lower()] then seen[name:lower()] = true; out[#out + 1] = name end
+        if name:match("^Speaker %d+$") then
+            unnamed = unnamed + 1
+        elseif not seen[name:lower()] then
+            seen[name:lower()] = true
+            found[#found + 1] = name
+        end
     end
-    return table.concat(out, ", ")
+    if #found == 0 then return unnamed == 1 and "one voice, no name found" or (unnamed .. " voices, no names found") end
+    local items = {}
+    for i = 1, #found > 6 and 5 or #found do items[i] = found[i] end
+    local rest = #found - #items
+    if rest > 0 then items[#items + 1] = rest .. " more" end
+    if unnamed > 0 then items[#items + 1] = unnamed .. (rest > 0 and "" or " more") .. " without a name" end
+    if #items == 1 then return items[1] end
+    return table.concat(items, ", ", 1, #items - 1) .. " and " .. items[#items]
 end
 
 ---------------------------------------------------------------------
@@ -106,17 +120,50 @@ local function close(a, b)
     return prev[#b] <= limit
 end
 
--- does the text mention this name (its first real word)?
-local function mentions(text, name)
-    local first
+-- Words many names start with. "Miss Pauling" is found by "Pauling" and
+-- "The Doctor" by "Doctor"; otherwise every "miss" or "the" would count.
+local TITLES = {}
+for w in ("the mr mrs ms miss mister sir madam madame dr doctor prof professor lady lord uncle aunt auntie "
+    .. "captain agent officer detective sergeant general king queen prince princess saint little big old young "
+    .. "señor senor señora senora señorita senorita don doña dona frau herr monsieur mademoiselle signor signora"):gmatch("%S+") do
+    TITLES[w] = true
+end
+
+-- the word a name is recognised by
+local function name_word(name)
+    local words = {}
     for _, w in ipairs(tokens(name)) do
-        if #w >= 3 then first = w; break end
+        if #w >= 3 then words[#words + 1] = w end
     end
-    if not first then return false end
+    for _, w in ipairs(words) do
+        if not TITLES[w] then return w end
+    end
+    return words[#words]
+end
+
+local function mentions(text, name)
+    local word = name_word(name)
+    if not word then return false end
     for _, w in ipairs(tokens(text)) do
-        if close(w, first) then return true end
+        if close(w, word) then return true end
     end
     return false
+end
+
+-- Who spoke last before line i, and who speaks first after it. Whisper
+-- often cuts one person's sentence over two or three lines, so lines in
+-- the same voice are looked past.
+local REACH = 3
+
+local function around(list, i)
+    local who, before, after = list[i].speaker, nil, nil
+    for k = i - 1, math.max(1, i - REACH), -1 do
+        if list[k].speaker ~= who then before = list[k].speaker; break end
+    end
+    for k = i + 1, math.min(#list, i + REACH) do
+        if list[k].speaker ~= who then after = list[k].speaker; break end
+    end
+    return before, after
 end
 
 -- How often a name is said right before or after each label speaks,
@@ -125,40 +172,75 @@ local function addressed(list, name)
     local score = {}
     for i, c in ipairs(list) do
         if mentions(c.text, name) then
-            for _, k in ipairs({ i - 1, i + 1 }) do
-                local other = list[k]
-                if other and other.speaker and other.speaker ~= c.speaker then
-                    score[other.speaker] = (score[other.speaker] or 0) + 1
-                end
-            end
+            local before, after = around(list, i)
+            if before then score[before] = (score[before] or 0) + 1 end
+            if after then score[after] = (score[after] or 0) + 1 end
         end
     end
     return score
 end
 
--- the quote is in the transcript and shows this label is that person:
--- they say it themselves, or someone says it to them and they answer
-local function quote_holds(list, label, name, quote)
-    local q = letters(quote)
-    if #q < 6 or not mentions(quote, name) then return false end
+-- A quote in letters only, cut where the AI left words out ("...").
+-- Models sometimes copy the [SPEAKER_01] label along; that goes too.
+local function quote_parts(quote)
+    quote = quote:gsub("%[?SPEAKER_%d+%]?:?", " "):gsub("…", "...")
+    local parts, total = {}, 0
+    for piece in (quote .. "..."):gmatch("(.-)%.%.%.+") do
+        local l = letters(piece)
+        if #l >= 3 then parts[#parts + 1] = l; total = total + #l end
+    end
+    return parts, total
+end
+
+local function holds_in(text, parts)
+    local at = 1
+    for _, part in ipairs(parts) do
+        local _, e = text:find(part, at, true)
+        if not e then return false end
+        at = e + 1
+    end
+    return true
+end
+
+-- Where the quote was said: calls fn(first, last) for every place, where
+-- first..last are lines in one voice (a quote may run over a few)
+local function each_place(list, parts, fn)
     for i, c in ipairs(list) do
-        local found = letters(c.text):find(q, 1, true)
-        -- a quote may run over two lines, but only when one person said both
-        local nxt = list[i + 1]
-        if not found and nxt and nxt.speaker == c.speaker then
-            found = (letters(c.text) .. letters(nxt.text)):find(q, 1, true)
+        local text, k = letters(c.text), i
+        local found = holds_in(text, parts)
+        while not found and k < i + REACH - 1 and list[k + 1] and list[k + 1].speaker == c.speaker do
+            k = k + 1
+            text = text .. letters(list[k].text)
+            found = holds_in(text, parts)
         end
-        if found then
-            if c.speaker == label then return true end
-            if list[i + 1] and list[i + 1].speaker == label then return true end
-        end
+        if found and fn(i, k) then return true end
     end
     return false
 end
 
+-- the quote is in the transcript and shows this label is that person:
+-- they say it themselves, or someone says it to them and they answer
+local function quote_holds(list, label, name, quote)
+    local parts, total = quote_parts(quote)
+    if total < 6 or not mentions(quote, name) then return false end
+    return each_place(list, parts, function(first, last)
+        if list[first].speaker == label then return true end
+        local _, answer = around(list, last)
+        return answer == label
+    end)
+end
+
+-- the quote is something this voice really says, a few words at least
+local function said_by(list, label, quote)
+    local parts, total = quote_parts(quote)
+    if total < 12 then return false end
+    return each_place(list, parts, function(first) return list[first].speaker == label end)
+end
+
 local function verify(ctx, label, name, proof)
-    local kind = proof:lower():match("^%s*(%a+)%s*$")
-    if kind == "role" then return true end
+    if proof:lower():match("^%s*role%s*$") then return true end
+    local character = proof:match("^%s*[Cc]haracter%s*:%s*(.+)$")
+    if character then proof = character end
 
     local score = addressed(ctx.list, name)
     local mine = score[label] or 0
@@ -175,6 +257,10 @@ local function verify(ctx, label, name, proof)
         end
         if best then return true end
     end
+    -- A character of a well-known film, series or game, recognised by
+    -- what they say (Heavy and his sandvich). The AI knows the story;
+    -- the check here is that this voice really says the line.
+    if character and said_by(ctx.list, label, proof) then return true end
     -- someone talking alone, named in the title, channel or description
     if ctx.count[label] >= 0.6 * #ctx.list then
         local about = ctx.about
@@ -200,13 +286,14 @@ local function build_prompt(about, known)
     lines[#lines + 1] = [[
 For every label, work out who it is.
 - Use a real name only with proof from the transcript: the person says their own name, or someone says the name while talking to them, right before or after their line.
+- In a well-known film, series, cartoon or game that you recognise from the title or channel, a character can also be recognised by what they say. Then the proof is character: followed by a line this voice says that only that character would say. Never do this for real people.
 - Use the title, description and people list to spell names correctly and to know who might be there, not as proof of which label is whom. Exception: when one label does nearly all the talking, the channel or title may name them.
 - Without proof use a short role such as Host, Guest, Interviewer, Narrator or Caller, and add Woman or Man only when the transcript makes it clear.
 - Different people never share a name; number repeated roles (Guest 1, Guest 2). Give two labels the same name only when you are confident they are one person split in two (one label only continues the other's sentences, or there are clearly fewer people than labels).
 - If a name looks misheard in the transcript, use the spelling from the title, description or people list.
 Reply with one line per label and nothing else, in exactly this format:
 SPEAKER_00 = Name | proof
-where proof is a short quote copied word for word from the transcript, or the word role when you used a role.]]
+where proof is a short quote copied word for word from the transcript, character: and such a quote, or the word role when you used a role.]]
     return table.concat(lines, "\n")
 end
 
@@ -277,7 +364,8 @@ function S.identify(key, announce)
                 end
             end
             for label, c in pairs(refused) do
-                msg.info("Not using \"" .. c.name .. "\" for " .. label .. ": nothing in the transcript backs it up")
+                msg.info("Not using \"" .. c.name .. "\" for " .. label .. ": nothing in the transcript backs it up ("
+                    .. (c.proof ~= "" and c.proof or "no proof given") .. ")")
                 names[label] = "Speaker " .. (tonumber(label:match("%d+$")) + 1)
             end
             for label in pairs(count) do
@@ -286,9 +374,9 @@ function S.identify(key, announce)
 
             S.write_pairs(S.file(key, "speakers.txt"), names)
             S.remember_people(about.channel, confirmed)
-            msg.info("Speakers: " .. S.distinct_names(names))
+            msg.info("Speakers: " .. S.names_summary(names))
             -- an answer to a key press always shows; the automatic one is progress news
-            S.say("Speakers: " .. S.distinct_names(names), 4, (not announce) and "progress" or nil)
+            S.say("Speakers: " .. S.names_summary(names), 4, (not announce) and "progress" or nil)
             S.tip("names", 12)
             if S.video_key() == key then S.refresh(key) end
         end)
@@ -321,7 +409,7 @@ function S.toggle_names()
     S.state.overrides.speaker_names = not S.look().speaker_names
     S.save_state()
     S.refresh(key)
-    S.say(S.state.overrides.speaker_names and ("Speaker names: ON - " .. S.distinct_names(S.read_pairs(S.file(key, "speakers.txt"))))
+    S.say(S.state.overrides.speaker_names and ("Speaker names: ON - " .. S.names_summary(S.read_pairs(S.file(key, "speakers.txt"))))
         or "Speaker names: OFF", 3)
 end
 
