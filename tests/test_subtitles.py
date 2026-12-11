@@ -35,6 +35,29 @@ def test_stream_with_translation():
     return p
 
 
+def test_youtube_asked_once():
+    print("streams: YouTube is asked once, by mpv")
+    p = Player(fresh_home())
+    p.mpv_asked_youtube({"id": "abc", "title": "Ordering coffee in Madrid", "channel": "Calle Mayor",
+                         "description": "", "formats": [{"format_id": "251", "url": "https://example.invalid/a"}]})
+    p.action("start", "none")
+    check("the audio comes from the links mpv already has", p.whisper is not None and p.asked_youtube() == []
+          and any("--load-info-json" in a for a in p.ytdl_calls), p.ytdl_calls)
+    about = open(os.path.join(p.cache, VIDEO + ".about.txt")).read()
+    check("title and channel come from the same answer", "Ordering coffee in Madrid" in about and "Calle Mayor" in about, about)
+    check("the saved answer is cleaned up", not any(f.endswith(".mpv.json") for f in os.listdir(os.path.join(p.cache, "tmp"))), os.listdir(os.path.join(p.cache, "tmp")))
+
+    q = Player(fresh_home())
+    q.mpv_asked_youtube({"id": "abc", "title": "Old links", "formats": [{"format_id": "251", "url": "https://example.invalid/a"}]})
+    q.links_expired = True
+    q.action("start", "none")
+    check("links that ran out: YouTube is asked again, once", q.whisper is not None and len(q.asked_youtube()) == 1, q.ytdl_calls)
+
+    r = Player(fresh_home())
+    r.action("start", "none")
+    check("without mpv's answer (older mpv) yt-dlp asks YouTube itself", r.whisper is not None and len(r.asked_youtube()) == 1, r.ytdl_calls)
+
+
 def test_saved_and_toggles():
     print("reopening, names toggle, manual fixes")
     p = watched_video()

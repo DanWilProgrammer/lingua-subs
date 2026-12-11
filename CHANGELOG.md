@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- YouTube is asked about a video once, not twice. The audio for the subtitles now comes from the links mpv got when it opened the video, so lingua-subs adds no traffic of its own. YouTube is only asked again when those links have run out, which takes hours.
+- When YouTube asks yt-dlp to prove it is not a bot, the message says so in plain words and points to what helps. yt-dlp is no longer updated for nothing, which only meant asking YouTube again.
+
 ## 1.1.0
 
 - Better at naming people in films, cartoons and games. In a well-known story, a character can be recognised by what they say, as long as that voice really says the line. This is never used for real people.

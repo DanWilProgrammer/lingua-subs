@@ -325,8 +325,41 @@ local function keep_about(key, json_path)
     S.save_about(key, { title = info.title, channel = info.channel or info.uploader, description = info.description })
 end
 
+-- What yt-dlp told mpv about the video playing now, when mpv opened it
+-- (mpv 0.38 and newer). Using it saves asking YouTube a second time, and
+-- YouTube takes a connection that asks too often for a bot and stops
+-- answering it. Returns the answer saved as a file, and the answer itself.
+local function mpv_answer(key)
+    if S.video_key() ~= key then return nil end
+    local res = mp.get_property_native("user-data/mpv/ytdl/json-subprocess-result")
+    if type(res) ~= "table" or res.status ~= 0 or type(res.stdout) ~= "string" or res.stdout == "" then return nil end
+    local info = utils.parse_json(res.stdout)
+    -- a playlist, or a video with nothing in it to download
+    if type(info) ~= "table" or (info._type and info._type ~= "video") or type(info.formats) ~= "table" or not info.formats[1] then
+        return nil
+    end
+    local path = utils.join_path(S.paths.tmp, key .. ".mpv.json")
+    local f = io.open(path, "wb")
+    if not f then return nil end
+    f:write(res.stdout)
+    f:close()
+    return path, info
+end
+
+-- YouTube's "Sign in to confirm you're not a bot": no update fixes that
+local function bot_check(err)
+    err = err:lower()
+    return err:find("not a bot", 1, true) ~= nil or err:find("confirm you", 1, true) ~= nil
+end
+
 -- for streams transcribed before this was saved
 function S.fetch_about(key, url, done)
+    local saved, info = mpv_answer(key)
+    if saved then
+        os.remove(saved)
+        S.save_about(key, { title = info.title, channel = info.channel or info.uploader, description = info.description })
+        return done()
+    end
     local args = { S.ytdl(), "--skip-download", "--no-playlist", "--no-warnings", "--write-info-json",
         "-o", utils.join_path(S.paths.tmp, key .. ".%(ext)s"), "--", url }
     mp.command_native_async({ name = "subprocess", args = args, playback_only = false, capture_stdout = true, capture_stderr = true },
@@ -361,17 +394,28 @@ end
 
 -- Streams are downloaded as audio first: transcribing the whole file
 -- gives far better timing than chopping up mpv's cache.
-local function download_audio(key, url)
+local function download_audio(key, url, ask_youtube)
     S.running = key
     S.say("Downloading audio for subtitles...", 5, "progress")
+    -- the links mpv was given work for hours, so the audio comes straight
+    -- from them; only when they don't is YouTube asked again
+    local saved = not ask_youtube and mpv_answer(key)
     local args = {
         S.ytdl(), "-f", "bestaudio/best", "--no-playlist", "--no-warnings", "--write-info-json",
         "-o", utils.join_path(S.paths.audio, key .. ".%(ext)s"),
-        "--print", "after_move:filepath", "--no-simulate", "--", url,
+        "--print", "after_move:filepath", "--no-simulate",
     }
+    if saved then
+        args[#args + 1] = "--load-info-json"
+        args[#args + 1] = saved
+    else
+        args[#args + 1] = "--"
+        args[#args + 1] = url
+    end
     mp.command_native_async({ name = "subprocess", args = args, capture_stdout = true, capture_stderr = true },
         function(ok, res)
             S.running = nil
+            if saved then os.remove(saved) end
             keep_about(key, utils.join_path(S.paths.audio, key .. ".info.json"))
             local path = ok and res and res.status == 0 and (res.stdout or ""):match("([^\r\n]+)%s*$")
             if S.video_key() ~= key then
@@ -381,14 +425,21 @@ local function download_audio(key, url)
             if not path or not P.exists(path) then
                 local err = tostring(res and res.stderr or "")
                 msg.warn("Audio download failed: " .. err)
+                if saved and res and res.error_string ~= "init" then
+                    msg.info("The links mpv got for this video have run out - asking YouTube again")
+                    return download_audio(key, url, true)
+                end
                 if res and res.error_string == "init" then
                     S.say("yt-dlp is not installed - run the installer, or set ytdl_path in lingua_subs.conf", 8)
+                elseif bot_check(err) then
+                    S.say("YouTube is refusing this connection for now: it asks yt-dlp to prove it is not a bot.\n"
+                        .. "This usually lifts within a day - see Troubleshooting.", 10)
                 elseif not ytdl_updated and not err:lower():find("network", 1, true) then
                     -- sites change and old versions stop working: update once, then try again
                     ytdl_updated = true
                     S.say("Could not download the audio - updating yt-dlp and trying again...", 6, "progress")
                     S.update_ytdl(function(updated)
-                        if updated and S.video_key() == key then download_audio(key, url)
+                        if updated and S.video_key() == key then download_audio(key, url, true)
                         else S.say("Could not download the audio. yt-dlp may need updating by hand - see Troubleshooting.", 8) end
                     end)
                 else

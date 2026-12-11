@@ -59,6 +59,8 @@ mp = {
     get_property_number = function(k, d) if k == "time-pos" then return time_pos end; return d end,
     get_property_native = function(k)
         if k == "mouse-pos" then return mouse_pos end
+        -- what mpv's own scripts publish, like the yt-dlp answer
+        if k:find("^user%-data/") then return props[k] end
         if k ~= "track-list" then return nil end
         local list = {}
         for i, t in ipairs(tracks) do list[i] = { id = t.id, type = "sub", ["external-filename"] = t.file, title = t.title, selected = t.id == sid } end

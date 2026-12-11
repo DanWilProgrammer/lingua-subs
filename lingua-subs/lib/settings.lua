@@ -10,7 +10,7 @@ local options = require "mp.options"
 local style = require "lib.style"
 local S = require "lib.shared"
 
-S.VERSION = "1.1.0"
+S.VERSION = "1.1.1"
 
 local o = {
     -- transcription
