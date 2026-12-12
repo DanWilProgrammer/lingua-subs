@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- The video's title, channel and description now guide speaker names. Someone they name can be recognised by how they speak: the presenter of a reaction channel welcoming its viewers, or the person a video is about telling their own story. The line the AI points to still has to be one that voice really says.
+- The AI is told what kind of video it is reading first, so a reaction video's presenter, the voices in its clips, an interviewer and a narrator are told apart.
+- Roles say what someone does in the video, like Host, Narrator or Interviewer. Numbered guesses like "Man 1, Man 2, Man 3" are no longer used: they tell nobody apart.
+
 ## 1.1.1
 
 - YouTube is asked about a video once, not twice. The audio for the subtitles now comes from the links mpv got when it opened the video, so lingua-subs adds no traffic of its own. YouTube is only asked again when those links have run out, which takes hours.

@@ -237,10 +237,20 @@ local function said_by(list, label, quote)
     return each_place(list, parts, function(first) return list[first].speaker == label end)
 end
 
+-- is the name in the title, channel, description or the channel's people?
+local function in_about(ctx, name)
+    local about = ctx.about
+    for _, source in ipairs({ about.title, about.channel, about.description, table.concat(ctx.known, " ") }) do
+        if mentions(source, name) then return true end
+    end
+    return false
+end
+
 local function verify(ctx, label, name, proof)
     if proof:lower():match("^%s*role%s*$") then return true end
     local character = proof:match("^%s*[Cc]haracter%s*:%s*(.+)$")
-    if character then proof = character end
+    local named = proof:match("^%s*[Nn]amed%s*:%s*(.+)$")
+    proof = character or named or proof
 
     local score = addressed(ctx.list, name)
     local mine = score[label] or 0
@@ -261,14 +271,35 @@ local function verify(ctx, label, name, proof)
     -- what they say (Heavy and his sandvich). The AI knows the story;
     -- the check here is that this voice really says the line.
     if character and said_by(ctx.list, label, proof) then return true end
+    -- Someone the title, channel or description names, recognised by how
+    -- they speak: the presenter of a reaction channel welcoming viewers,
+    -- or the person a video is about telling their own story. The title
+    -- has to name them, and this voice has to really say the line.
+    if named and in_about(ctx, name) and said_by(ctx.list, label, proof) then return true end
     -- someone talking alone, named in the title, channel or description
-    if ctx.count[label] >= 0.6 * #ctx.list then
-        local about = ctx.about
-        for _, source in ipairs({ about.title, about.channel, about.description, table.concat(ctx.known, " ") }) do
-            if mentions(source, name) then return true end
-        end
+    return ctx.count[label] >= 0.6 * #ctx.list and in_about(ctx, name)
+end
+
+-- "Man 1", "Man 2", "Woman 3": a guess at someone's sex from what they
+-- say, numbered, tells nobody apart. One plain "Woman" may stay.
+local VAGUE = {}
+for w in ("man woman male female person voice guy girl boy lady gentleman speaker unknown someone"):gmatch("%S+") do
+    VAGUE[w] = true
+end
+
+local function too_vague(names, roles)
+    local seen = {}
+    for label in pairs(roles) do
+        local base = names[label]:lower():gsub("%s*#?%d+$", "")
+        seen[base] = (seen[base] or 0) + 1
     end
-    return false
+    local out = {}
+    for label in pairs(roles) do
+        local name = names[label]
+        local base = name:lower():gsub("%s*#?%d+$", "")
+        if VAGUE[base] and (base ~= name:lower() or seen[base] > 1) then out[#out + 1] = label end
+    end
+    return out
 end
 
 ---------------------------------------------------------------------
@@ -285,15 +316,17 @@ local function build_prompt(about, known)
     if #known > 0 then lines[#lines + 1] = "People seen in earlier videos of this channel: " .. table.concat(known, ", ") end
     lines[#lines + 1] = [[
 For every label, work out who it is.
-- Use a real name only with proof from the transcript: the person says their own name, or someone says the name while talking to them, right before or after their line.
-- In a well-known film, series, cartoon or game that you recognise from the title or channel, a character can also be recognised by what they say. Then the proof is character: followed by a line this voice says that only that character would say. Never do this for real people.
-- Use the title, description and people list to spell names correctly and to know who might be there, not as proof of which label is whom. Exception: when one label does nearly all the talking, the channel or title may name them.
-- Without proof use a short role such as Host, Guest, Interviewer, Narrator or Caller, and add Woman or Man only when the transcript makes it clear.
-- Different people never share a name; number repeated roles (Guest 1, Guest 2). Give two labels the same name only when you are confident they are one person split in two (one label only continues the other's sentences, or there are clearly fewer people than labels).
-- If a name looks misheard in the transcript, use the spelling from the title, description or people list.
+- First read the title, channel and description: they say what kind of video this is and who it is about. In a reaction or commentary video a presenter talks before, between or over clips, and the clips have voices of their own. In an interview or podcast the description often names the guests. A documentary has a narrator, and people who are interviewed.
+- The best proof of a real name is in the transcript: the person says their own name, or someone says it while talking to them, right before or after their line. Then the proof is that quote.
+- Someone named in the title, channel or description can also be recognised by how they speak: as the presenter of this channel talking to its viewers, or as the person the video is about, telling their own story. Then the proof is named: followed by a line this voice says that shows it. Not for someone quoting or reading out another person's words, and not when you can't tell which of two voices it is.
+- In a well-known film, series, cartoon or game that you recognise from the title or channel, a character can be recognised by what they say. Then the proof is character: followed by a line this voice says that only that character would say. Never do this for real people.
+- When one label does nearly all the talking, the channel or title may name them.
+- Without proof, give a short role that says what the person does in this video: Host, Guest, Interviewer, Narrator, Reporter, Caller. Use Man or Woman only for a single voice when nothing better fits and the transcript makes it clear. Never number roles: when two voices would get the same role, leave the less important one out.
+- Different people never share a name. Give two labels the same name only when you are confident they are one person split in two (one label only continues the other's sentences, or there are clearly fewer people than labels).
+- Use the title, description and people list to spell names correctly, also when a name looks misheard in the transcript.
 Reply with one line per label and nothing else, in exactly this format:
 SPEAKER_00 = Name | proof
-where proof is a short quote copied word for word from the transcript, character: and such a quote, or the word role when you used a role.]]
+where proof is a short quote copied word for word from the transcript, named: or character: and such a quote, or the word role when you used a role.]]
     return table.concat(lines, "\n")
 end
 
@@ -342,14 +375,22 @@ function S.identify(key, announce)
                 return
             end
 
-            local names, confirmed, refused = {}, {}, {}
+            local names, confirmed, refused, roles = {}, {}, {}, {}
             for label, c in pairs(claimed) do
                 if verify(ctx, label, c.name, c.proof) then
                     names[label] = c.name
-                    if not c.proof:lower():match("^%s*role%s*$") then confirmed[#confirmed + 1] = c.name end
+                    if c.proof:lower():match("^%s*role%s*$") then
+                        roles[label] = true
+                    else
+                        confirmed[#confirmed + 1] = c.name
+                    end
                 else
                     refused[label] = c
                 end
+            end
+            for _, label in ipairs(too_vague(names, roles)) do
+                msg.info("Not using \"" .. names[label] .. "\" for " .. label .. ": it tells nobody apart")
+                names[label] = nil
             end
             -- Speaker detection sometimes splits one voice in two. A small
             -- fragment may share the name of a confirmed label.
