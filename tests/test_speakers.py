@@ -85,3 +85,47 @@ def test_names_in_a_story():
           "Speakers: Rex, Captain Vega, Bruno and 2 more without a name" in p.osd(), p.osd()[-3:])
     prompt = [r for r in p.requests if r[1] == "names"][0][2]["messages"][0]["content"]
     check("the AI is told characters are for stories only", "character:" in prompt and "Never do this for real people" in prompt)
+
+
+def test_names_from_the_title():
+    print("speaker names: the title and channel as a guide")
+    p = Player(fresh_home())
+    p.video_info = {"title": "Rosa reacts to Victor Hale's last interview", "channel": "Rosa Reacts",
+                    "description": "Part 2 of the interview."}
+    said = [
+        "[SPEAKER_00]: Welcome back to the channel everybody, today we are finishing this one.",
+        "[SPEAKER_01]: When I left the label in ninety-four, nobody believed I would make it on my own.",
+        "[SPEAKER_02]: And what made you so sure you could do it?",
+        "[SPEAKER_01]: I had already written every song on that first record myself.",
+        "[SPEAKER_00]: See, this is what I keep telling you all about him.",
+        "[SPEAKER_03]: He was always the hardest worker in the room, every single night.",
+        "[SPEAKER_04]: Nobody outworked him, that is just the truth of it.",
+        "[SPEAKER_05]: The tour started in the spring and sold out in a week.",
+        "[SPEAKER_02]: Do you ever miss those days on the road?",
+        "[SPEAKER_01]: Every single day of my life, to be honest with you.",
+    ]
+    p.names_reply = ("SPEAKER_00 = Rosa | named: Welcome back to the channel everybody\n"
+                     "SPEAKER_01 = Victor Hale | named: When I left the label in ninety-four\n"
+                     "SPEAKER_02 = Interviewer | role\n"
+                     "SPEAKER_03 = Man 1 | role\n"
+                     "SPEAKER_04 = Man 2 | role\n"
+                     "SPEAKER_05 = Dana | named: The tour started in the spring")
+    p.action("start", "none")
+    p.finish_whisper([(i * 3, i * 3 + 3, line) for i, line in enumerate(said)])
+    names = open(os.path.join(p.cache, VIDEO + ".speakers.txt")).read()
+    check("the channel's presenter is named from the channel", "SPEAKER_00 = Rosa" in names, names)
+    check("the person in the title, telling their own story, is named", "SPEAKER_01 = Victor Hale" in names, names)
+    check("a role that says what someone does stays", "SPEAKER_02 = Interviewer" in names, names)
+    check("numbered guesses like Man 1 and Man 2 are dropped", "SPEAKER_03 = Speaker 4" in names and "SPEAKER_04 = Speaker 5" in names, names)
+    check("a name that isn't in the title, channel or description is not taken", "SPEAKER_05 = Speaker 6" in names, names)
+    prompt = [r for r in p.requests if r[1] == "names"][0][2]["messages"][0]["content"]
+    check("the AI is told how reaction videos and interviews work", "reaction" in prompt and "named:" in prompt and "Never number roles" in prompt)
+
+    q = Player(fresh_home())
+    q.video_info = p.video_info
+    q.names_reply = "SPEAKER_00 = Rosa | named: When I left the label in ninety-four\nSPEAKER_05 = Woman | role"
+    q.action("start", "none")
+    q.finish_whisper([(i * 3, i * 3 + 3, line) for i, line in enumerate(said)])
+    names = open(os.path.join(q.cache, VIDEO + ".speakers.txt")).read()
+    check("a line said by someone else proves nothing", "SPEAKER_00 = Speaker 1" in names, names)
+    check("one plain Woman or Man may stay", "SPEAKER_05 = Woman" in names, names)
