@@ -60,7 +60,7 @@ It works with anything mpv can play: files on your computer, YouTube, and the ma
   </tr>
 </table>
 
-You can also hide the translation with one key to test yourself, go back a line, hear it again, slow down, or have the video pause after every line.
+Lines in another script get Latin letters underneath, so you can read them aloud: pinyin for Chinese, romaji for Japanese, *Privet* for *Привет*. You can also hide the translation with one key to test yourself, go back a line, hear it again, slow down, or have the video pause after every line.
 
 ## Install
 
@@ -88,6 +88,7 @@ Press Alt+G while a video is open and pick a language. The first lines show up w
 | --- | --- |
 | Alt+G | The menu: languages, this video, speakers, accessibility, settings, help |
 | Alt+T | Hide the translation to test yourself, and show it again |
+| Alt+L | Latin letters under other scripts: pinyin, romaji, Privet for Привет |
 | Alt+A | Answer what was just said, and get it marked |
 | Alt+W | Look up a word in the line on screen (switch it on in the menu first) |
 | Alt+R | Hear the line again |

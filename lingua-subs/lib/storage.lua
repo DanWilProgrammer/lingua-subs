@@ -160,7 +160,7 @@ end
 function S.owner(name)
     return name:match("^(.+)%.live%.srt$") or name:match("^(.+)%.srt$") or name:match("^(.+)%.keep$")
         or name:match("^(.+)%.[^.]+%.txt$") or name:match("^(.+)%.[^.]+%.tr$")
-        or name:match("^(.+)%.[^.]+%.done$") or name:match("^(.+)%.[^.]+%.ass$")
+        or name:match("^(.+)%.[^.]+%.done$") or name:match("^(.+)%.[^.]+%.ass$") or name:match("^(.+)%.[^.]+%.rom$")
 end
 
 -- Until 1.0 a file's key was only its name. Subtitles saved that way go
@@ -244,6 +244,35 @@ function S.store(key, lang)
     end
     S.stores[name] = map
     return map
+end
+
+-- Lines in Latin letters that the AI wrote (pinyin, romaji...), one file
+-- per track: "original" for the transcript, else a translation's language.
+function S.roman_store(key, track)
+    local name = key .. "\n" .. track .. "\nrom"
+    if S.stores[name] then return S.stores[name] end
+    local map = {}
+    local f = io.open(S.file(key, track .. ".rom"), "r")
+    if f then
+        for line in f:lines() do
+            local id, text = line:match("^([^\t]+)\t(.+)$")
+            if id then map[id] = text end
+        end
+        f:close()
+    end
+    S.stores[name] = map
+    return map
+end
+
+function S.save_roman(key, track, found)
+    local map = S.roman_store(key, track)
+    local f = io.open(S.file(key, track .. ".rom"), "a")
+    for id, text in pairs(found) do
+        text = text:gsub("[\t\r\n]+", " ")
+        map[id] = text
+        if f then f:write(id, "\t", text, "\n") end
+    end
+    if f then f:close() end
 end
 
 -- the language spoken in the video, as Whisper reported it

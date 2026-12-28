@@ -5,10 +5,20 @@
 | Key | What it does |
 | --- | --- |
 | Alt+T | Hide the translation and show only the original, to test yourself. Press again to bring the translation back. |
+| Alt+L | Latin letters under lines in another script, or not. See below. |
 | Alt+P | Pause after every line, so you can read it at your own pace. |
 | Alt+R | Replay the current line. |
 | Ctrl+Left / Ctrl+Right | Jump to the previous or next line. |
 | + / - | Play faster or slower. |
+
+### Latin letters
+
+A line in another script gets the same line in Latin letters right under it, so you can read it aloud and hear how it is said: pinyin with tone marks for Chinese, romaji for Japanese, *Privet, kak dela?* for *Привет, как дела?*.
+
+- Cyrillic (Russian, Ukrainian, Serbian and more), Greek and Korean are written out on your computer, straight away and for free.
+- Chinese, Japanese, Arabic, Hebrew, Hindi, Thai and other scripts need someone who knows the words, so the AI writes them. When you translate into one of these, it comes with the translation in the same request. For a video in one of them, the lines are asked for in batches from where you are watching, and kept with the subtitles.
+
+Alt+L or Alt+G ▸ *Settings* ▸ *Look* switches them off and on. With `romanize=no` nothing is asked for at all.
 
 Alt+G ▸ *This video* has more:
 

@@ -100,7 +100,9 @@ mpv's folder is:
 
 ## Updating
 
-Run the installer again. Your settings, keys and saved subtitles stay.
+Alt+G ▸ *Settings* ▸ *Updates* ▸ *Check for a new version*, then *Update*. It replaces the plugin's own files and nothing else; restart mpv afterwards. *Tell me when there's a new version* checks by itself once a day.
+
+Running the installer again works too, and also sets up anything new a version needs. Your settings, keys and saved subtitles stay either way.
 
 ## Removing
 

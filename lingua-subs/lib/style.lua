@@ -33,6 +33,8 @@ M.defaults = {
     layout = "translation-top",     -- translation-top | original-top | translation-only
     second_font_size = 40,
     second_color = "#C8C8C8",
+    romanize = true,                -- pinyin, romaji or Latin letters under lines in other scripts
+    roman_font_size = 34,
 
     auto_shrink = true,             -- long lines get a smaller font instead of a third row
     chars_per_line = 64,
@@ -195,7 +197,7 @@ local function char_count(text)
     return n
 end
 
--- cues: { t0, t1, speaker, main, second } in time order
+-- cues: { t0, t1, speaker, main, second, main_latin, second_latin } in time order
 -- names: SPEAKER_xx -> display name
 function M.render(cues, names, look)
     local scale = look.text_scale
@@ -278,13 +280,21 @@ function M.render(cues, names, look)
             return string.format("{\\r\\fs%d\\c&H%s&}%s", fitted(text, look.second_font_size), bgr(look.second_color), text)
         end
 
+        -- the Latin letters go right under the line they belong to
+        local function under(latin)
+            if not look.romanize or not latin or latin == "" then return "" end
+            latin = clean(latin)
+            return string.format("\\N{\\r\\fs%d\\c&H%s&}%s", fitted(latin, look.roman_font_size), bgr(look.second_color), latin)
+        end
+        local main_latin, second_latin = under(cue.main_latin), second and under(cue.second_latin) or ""
+
         local text
         if not second then
-            text = big(main)
+            text = big(main) .. main_latin
         elseif look.layout == "original-top" then
-            text = big(second) .. "\\N" .. small(main)
+            text = big(second) .. second_latin .. "\\N" .. small(main) .. main_latin
         else
-            text = big(main) .. "\\N" .. small(second)
+            text = big(main) .. main_latin .. "\\N" .. small(second) .. second_latin
         end
         out[#out + 1] = string.format("Dialogue: 0,%s,%s,Default,,0,0,0,,%s", ass_time(cue.t0), ass_time(stop), text)
     end

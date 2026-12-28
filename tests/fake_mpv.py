@@ -5,7 +5,7 @@ plugin would run (Whisper, curl, yt-dlp, Anki, keyrings) is answered
 here in Python, and what it asked for is recorded so tests can check it.
 The Lua half of the fake lives in fake_mpv.lua.
 """
-import base64, json, os, re, sys, tempfile
+import base64, json, os, re, sys, tempfile, zipfile
 
 try:
     if os.environ.get("LINGUA_LUA51"):  # to try the Mac's way on Linux
@@ -62,7 +62,8 @@ class Player:
             f.write("cache_dir=" + self.cache + "\ncards_file=" + os.path.join(home, "lingua-subs cards.tsv")
                     + "\nexport_dir=" + os.path.join(home, "export") + "\n"
                     # tips would land between a test's action and the message it checks
-                    + ("" if "tips=" in conf else "tips=no\n") + conf)
+                    + ("" if "tips=" in conf else "tips=no\n")
+                    + conf)
         ppath = os.path.join(self.conf_dir, "script-opts", "lingua_subs_providers.conf")
         if providers and not os.path.exists(ppath):
             with open(ppath, "w") as f:
@@ -77,6 +78,9 @@ class Player:
         self.lookup_reply = "MEANING: the first letter\nBASE: xalpha (noun)\nEXAMPLE: xalpha xis xgood.\nTRANSLATION: Alpha is good."
         self.split_reply = "今日\nは\nいい\n天気"
         self.translations = {}      # original line -> its translation
+        self.latin = {}             # text -> the same in Latin letters, as the AI writes it
+        self.newest = None          # the version GitHub says is newest; None: GitHub can't be reached
+        self.update_files = {"lingua-subs/main.lua": "-- new main", "lingua-subs/lib/settings.lua": 'S.VERSION = "9.0.0"'}
         self.left_out = {}          # original line -> how many more answers leave it out
         self.whisper = None         # pending whisper callback
         self.whisper_args = None
@@ -113,6 +117,7 @@ class Player:
             "whisper-ctranslate2": self.fake_whisper, "ffmpeg": self.fake_ffmpeg,
             "clip": self.fake_clipboard, "pbcopy": self.fake_clipboard, "pbpaste": self.fake_clipboard,
             "wl-copy": self.fake_clipboard, "wl-paste": self.fake_clipboard, "xclip": self.fake_clipboard,
+            "tar": self.fake_tar,
         }
         # PATH holds a stand-in file for each of them, so the plugin can see
         # they are there before it starts them, as it does on a real system
@@ -164,10 +169,12 @@ class Player:
         return self.L.table_from({"is_file": os.path.isfile(p), "is_dir": os.path.isdir(p),
                                   "mtime": int(st.st_mtime), "size": st.st_size})
 
-    def readdir(self, d):
+    def readdir(self, d, kind="normal"):
         if not os.path.isdir(d):
             return None
-        return self.L.table_from(sorted(n for n in os.listdir(d) if os.path.isfile(os.path.join(d, n))))
+        isdir = lambda n: os.path.isdir(os.path.join(d, n))
+        names = sorted(n for n in os.listdir(d) if kind in ("normal", "all") or (kind == "dirs") == isdir(n))
+        return self.L.table_from(names)
 
     def mkdir(self, d):
         if self.no_subfolders and os.path.basename(d) in ("audio", "tmp"):
@@ -212,6 +219,17 @@ class Player:
             cb(True, self.to_lua({"status": -1, "killed_by_us": True, "stdout": "", "stderr": ""}))
 
     def fake_curl(self, args, cb, command, handle):
+        if any(a.endswith("/main/VERSION") for a in args):
+            self.version_checks = getattr(self, "version_checks", 0) + 1
+            if self.newest is None:
+                return self.answer(cb, status=6, stderr="Could not resolve host")
+            return self.answer(cb, stdout=self.newest + "\n")
+        if any(a.endswith("/main.zip") for a in args):
+            out = args[args.index("-o") + 1]
+            with zipfile.ZipFile(out, "w") as z:
+                for name, text in self.update_files.items():
+                    z.writestr("lingua-subs-main/" + name, text)
+            return self.answer(cb)
         if any(a.endswith("/models") for a in args):
             self.model_checks.append(args)
             if self.models_reply is None:
@@ -229,7 +247,8 @@ class Player:
             return cb(True, self.to_lua(self.anki_answer(body)))
         model = body["model"]
         system, user = body["messages"][0]["content"], body["messages"][1]["content"]
-        kind = ("lookup" if "MEANING:" in system else "split" if "Split the sentence" in system
+        kind = ("latin" if "Write each subtitle line in Latin letters" in system
+                else "lookup" if "MEANING:" in system else "split" if "Split the sentence" in system
                 else "names" if "SPEAKER_00 = Name" in system else "review" if "numbered transcript" in system
                 else "answer" if "GRAMMAR:" in system else "translate")
         self.requests.append((model, kind, body, headers, args))
@@ -260,7 +279,15 @@ class Player:
             text = self.review_reply
         elif kind == "answer":
             text = self.answer_reply
+        elif kind == "latin":
+            out = []
+            for line in user.split("\n"):
+                ts, rest = line.split(" | ", 1)
+                if rest in self.latin:
+                    out.append(f"{ts} | {self.latin[rest]}")
+            text = "\n".join(out)
         else:
+            latin = "written in Latin letters" in system
             out = []
             for line in user.split("\n"):
                 ts, rest = line.split(" | ", 1)
@@ -271,7 +298,11 @@ class Player:
                     self.left_out[txt] -= 1
                     continue
                 if txt in self.translations:
-                    out.append(f"{ts} | {lab}{txt} || {lab}{self.translations[txt]}")
+                    tr = self.translations[txt]
+                    extra = ""
+                    if latin and (tr in self.latin or txt in self.latin):
+                        extra = " || " + self.latin.get(tr, self.latin.get(txt))
+                    out.append(f"{ts} | {lab}{txt} || {lab}{tr}{extra}")
                     continue
                 out.append(f"{ts} | {lab}{txt[:1].upper()}{txt[1:]}! || {lab}" + " ".join("x" + w for w in txt.split()))
             text = "\n".join(out)
@@ -303,6 +334,11 @@ class Player:
         out = template.replace("%(ext)s", "webm")
         open(out, "w").write("audio")
         self.answer(cb, stdout=out + "\n")
+
+    def fake_tar(self, args, cb, command, handle):
+        with zipfile.ZipFile(args[args.index("-xf") + 1]) as z:
+            z.extractall(args[args.index("-C") + 1])
+        self.answer(cb)
 
     def fake_keyring(self, args, cb, command, handle):
         exe = os.path.basename(args[0])

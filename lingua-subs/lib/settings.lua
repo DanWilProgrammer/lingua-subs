@@ -10,7 +10,7 @@ local options = require "mp.options"
 local style = require "lib.style"
 local S = require "lib.shared"
 
-S.VERSION = "1.2.0"
+S.VERSION = "1.3.0"
 
 local o = {
     -- transcription
@@ -46,6 +46,7 @@ local o = {
     auto_load = true,
     ytdl_path = "",
     ytdl_auto_update = false,
+    update_check = false,           -- once a day, ask GitHub whether a newer lingua-subs is out
     ffmpeg_path = "",               -- empty = look in the usual places
     export_dir = "",                -- empty = "lingua-subs" in Documents
 
@@ -87,6 +88,7 @@ local o = {
     key_status = "Alt+i",
     key_lookup = "Alt+w",
     key_hide_translation = "Alt+t",
+    key_latin = "Alt+l",
     key_messages = "Alt+m",
     key_answer = "Alt+a",
     key_pause_each_line = "Alt+p",

@@ -107,6 +107,9 @@
 #auto_load=yes
 #ytdl_path=
 #ytdl_auto_update=no
+# Once a day, ask GitHub whether a newer lingua-subs is out (only the
+# version number is fetched). Also in the menu: Settings > Updates.
+#update_check=no
 # For the microphone and flashcard clips. Empty = look in the usual places,
 # including next to Faster-Whisper-XXL.
 #ffmpeg_path=
@@ -140,6 +143,11 @@
 #layout=translation-top
 #second_font_size=40
 #second_color=#C8C8C8
+# Lines in other scripts get Latin letters underneath: pinyin for Chinese,
+# romaji for Japanese, Privet for Привет. Alphabets like Cyrillic, Greek
+# and Korean are written out on your computer; the AI writes the others.
+#romanize=yes
+#roman_font_size=34
 #auto_shrink=yes
 #chars_per_line=64
 #min_font_size=36
@@ -184,6 +192,7 @@
 #key_status=Alt+i
 #key_lookup=Alt+w
 #key_hide_translation=Alt+t
+#key_latin=Alt+l
 #key_messages=Alt+m
 #key_answer=Alt+a
 #key_pause_each_line=Alt+p

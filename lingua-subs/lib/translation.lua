@@ -11,6 +11,7 @@ local mp = require "mp"
 local msg = require "mp.msg"
 local srt = require "lib.srt"
 local api = require "lib.api"
+local roman = require "lib.roman"
 local S = require "lib.shared"
 local o = S.o
 
@@ -29,7 +30,20 @@ local function names_in(key)
     return list
 end
 
-local function prompt(key, lang)
+-- What the AI writes in Latin letters along with a batch, if anything:
+-- the translation (into Chinese, say) or the original (a video in
+-- Japanese). Alphabets like Cyrillic are done without asking.
+local function latin_side(lang, batch)
+    local look = S.look()
+    if not look.romanize then return nil end
+    if roman.ai_language(lang) then return "translation" end
+    if look.layout == "translation-only" then return nil end
+    for _, c in ipairs(batch) do
+        if roman.needs(c.text) == "ai" then return "original" end
+    end
+end
+
+local function prompt(key, lang, side)
     local names = names_in(key)
     local people = #names > 0 and (" The people in this video are " .. table.concat(names, ", ")
         .. "; write their names exactly like that.") or ""
@@ -50,8 +64,19 @@ local function prompt(key, lang)
         .. "the translation of that line only. Never move words or meaning to the previous or next line, even when the "
         .. "sentence continues there; a line may end mid-sentence exactly like the original does. You may reorder words "
         .. "inside a line so it sounds natural, but keep the same content per line so the viewer can compare both "
-        .. "languages line by line.%s For context, the video is titled: %s",
-        lang, lang, people, mp.get_property("media-title") or "unknown")
+        .. "languages line by line.%s%s For context, the video is titled: %s",
+        lang, lang, people, side and (" After the translation add another double vertical bar || and the "
+            .. (side == "translation" and "translation" or "original text") .. " written in Latin letters, the way a "
+            .. "learner would read it aloud: " .. roman.STYLE .. ". So each line ends: <original> || <translation> || "
+            .. "<the " .. (side == "translation" and "translation" or "original") .. " in Latin letters>.") or "",
+        mp.get_property("media-title") or "unknown")
+end
+
+-- "a || b || c" in its parts, trimmed
+local function parts(body)
+    local list = {}
+    for part in (body .. "||"):gmatch("(.-)||") do list[#list + 1] = (part:gsub("^%s+", ""):gsub("%s+$", "")) end
+    return list
 end
 
 local function words(text)
@@ -80,12 +105,14 @@ local function translate_batch(j, batch)
     j.flying = j.flying + 1
     for _, c in ipairs(batch) do j.busy[c.id] = true end
     local results, reasked = {}, 0
+    local side = latin_side(j.lang, batch)
 
     local function finish(service_ok)
         local map = S.store(j.key, j.lang)
         local f = io.open(S.file(j.key, j.lang .. ".tr"), "a")
-        local good = 0
+        local good, latin = 0, {}
         for _, c in ipairs(batch) do
+            if results[c.id] and results[c.id].latin then latin[c.id] = results[c.id].latin end
             j.busy[c.id] = nil
             local r = results[c.id]
             if r then good = good + 1 end
@@ -102,6 +129,7 @@ local function translate_batch(j, batch)
             end
         end
         if f then f:close() end
+        if next(latin) then S.save_roman(j.key, side == "translation" and j.lang or "original", latin) end
         j.flying = j.flying - 1
         msg.info(string.format("Translated %d of %d lines, %d asked twice", good, #batch, reasked))
         if j ~= S.job then return end
@@ -120,7 +148,7 @@ local function translate_batch(j, batch)
         for _, c in ipairs(list) do
             lines[#lines + 1] = c.start .. " --> " .. c.stop .. " | " .. (c.speaker and ("[" .. c.speaker .. "]: ") or "") .. c.text
         end
-        api.chat(prompt(j.key, j.lang), table.concat(lines, "\n"), function(reply, why, at)
+        api.chat(prompt(j.key, j.lang, side), table.concat(lines, "\n"), function(reply, why, at)
             if not reply then j.why, j.retry_at = why, at; finish(false); return end
             local by_id = {}
             for line in reply:gmatch("[^\r\n]+") do
@@ -131,14 +159,20 @@ local function translate_batch(j, batch)
             for _, c in ipairs(list) do
                 local body, ok = by_id[c.id], false
                 if body and body ~= "" then
-                    local fixed, text = body:match("^(.-)%s*||%s*(.-)$")
+                    local p = parts(body)
+                    local fixed, text, latin
+                    if #p >= 2 then fixed, text, latin = p[1], p[2], p[3] else text = p[1] end
                     text = strip_label(text or body)
                     fixed = fixed and strip_label(fixed)
+                    latin = side and latin and strip_label(latin)
+                    -- Latin letters only count when they are in Latin letters
+                    if latin and (latin == "" or roman.needs(latin)) then latin = nil end
                     local aligned = not fixed or fixed == "" or overlap(fixed, c.text) >= 0.5
                     local same, n = overlap(text, c.text)
                     if text ~= "" and aligned and not (same >= 0.8 and n >= 4) then
                         ok = true
-                        results[c.id] = { text = text:gsub("\t", " "), fixed = fixed and fixed ~= "" and fixed:gsub("\t", " ") or nil }
+                        results[c.id] = { text = text:gsub("\t", " "), fixed = fixed and fixed ~= "" and fixed:gsub("\t", " ") or nil,
+                            latin = latin }
                     end
                 end
                 if not ok then bad[#bad + 1] = c end
@@ -199,6 +233,8 @@ function S.pump(j)
         if f then f:close() end
         S.say("Translation to " .. j.lang .. " complete!", 5, "progress")
         S.job = nil
+        -- lines the AI left without Latin letters get them now
+        if S.look().romanize and S.video_key() == j.key then S.display(j.key, j.lang) end
         -- after the first, second and third translation, one new thing to try
         S.state.translations = (S.state.translations or 0) + 1
         S.tip(({ "translated", "answer", "lookup" })[S.state.translations] or "none")
@@ -243,6 +279,71 @@ function S.pump(j)
         j.next_at = mp.get_time() + 60 / math.max(1, o.api_rate)
         translate_batch(j, batch)
     end
+end
+
+---------------------------------------------------------------------
+-- Latin letters for lines that have none yet: a translation made before
+-- they existed, or a video in Chinese watched without a translation.
+-- Asked for in batches from where you are watching. A line is asked for
+-- once while mpv runs, so a service that won't do it isn't asked again.
+---------------------------------------------------------------------
+
+local filling, asked = {}, {}
+
+local function latin_prompt()
+    return "Write each subtitle line in Latin letters, the way a learner would read it aloud: " .. roman.STYLE .. ". "
+        .. "Each line has the format: timestamp | text. Return exactly the same lines in the same order, keep every "
+        .. "timestamp and the | separator unchanged, and replace each text with that same text written in Latin "
+        .. "letters. Do not translate it. Output only the lines, with no notes."
+end
+
+function S.fill_latin(key, lang, missing)
+    if not api.available() then return end
+    -- a translation running now asks for them along with it
+    if S.job and S.job.key == key and not S.job.stalled then return end
+    local name = key .. "\n" .. (lang or "original")
+    if filling[name] then return end
+    local pos = (mp.get_property_number("time-pos") or 0) - 5
+    local ahead, behind = {}, {}
+    for _, m in ipairs(missing) do
+        local id = key .. "\n" .. m.track .. "\n" .. m.id
+        if not asked[id] then
+            asked[id] = true
+            if m.t0 >= pos then ahead[#ahead + 1] = m else behind[#behind + 1] = m end
+        end
+    end
+    for _, m in ipairs(behind) do ahead[#ahead + 1] = m end
+    if #ahead == 0 then return end
+    filling[name] = true
+
+    local function send(from)
+        if from > #ahead or S.video_key() ~= key then filling[name] = nil; return end
+        local batch, lines = {}, {}
+        for i = from, math.min(from + BATCH - 1, #ahead) do
+            batch[#batch + 1] = ahead[i]
+            lines[#lines + 1] = ahead[i].start .. " --> " .. ahead[i].stop .. " | " .. ahead[i].text
+        end
+        api.chat(latin_prompt(), table.concat(lines, "\n"), function(reply)
+            if not reply then filling[name] = nil; return end
+            local by_id = {}
+            for line in reply:gmatch("[^\r\n]+") do
+                local a, b, body = line:match("(%d+:%d+:%d+[%.,]%d+)%s*%-%->%s*(%d+:%d+:%d+[%.,]%d+)%s*|?%s*(.*)$")
+                if a then by_id[srt.id(a, b)] = strip_label(body) end
+            end
+            local found = {}
+            for _, m in ipairs(batch) do
+                local latin = by_id[m.id]
+                if latin and latin ~= "" and not roman.needs(latin) then
+                    found[m.track] = found[m.track] or {}
+                    found[m.track][m.id] = latin
+                end
+            end
+            for track, list in pairs(found) do S.save_roman(key, track, list) end
+            if next(found) and S.video_key() == key then S.display(key, lang) end
+            mp.add_timeout(60 / math.max(1, o.api_rate), function() send(from + #batch) end)
+        end)
+    end
+    send(1)
 end
 
 function S.translate(key, lang)

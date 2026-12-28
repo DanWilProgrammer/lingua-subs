@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Latin letters under lines in other scripts, so you can read them aloud: pinyin with tone marks for Chinese, romaji for Japanese, Privet for Привет. Cyrillic, Greek and Korean are written out on your computer, instantly and for free. The AI writes the others, in the same request as a translation, or in a few batches for a video in that language. Alt+L or the Look menu switches them on and off.
+- Saved .srt files carry the Latin letters too.
+- Updating from inside mpv: Alt+G > Settings > Updates checks GitHub for a new version and puts it in place. *Tell me when there's a new version* does the check once a day; it is off unless you switch it on.
+
 ## 1.2.0
 
 - The video's title, channel and description now guide speaker names. Someone they name can be recognised by how they speak: the presenter of a reaction channel welcoming its viewers, or the person a video is about telling their own story. The line the AI points to still has to be one that voice really says.
