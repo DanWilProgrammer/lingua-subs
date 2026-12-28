@@ -15,7 +15,7 @@ def test_written_out_here():
     latin = lambda text: lua(p, 'return require("lib.roman").latin(' + repr(text).replace("'", '"') + ') or ""')
     check("Russian", latin("Привет, как дела?") == "Privet, kak dela?", latin("Привет, как дела?"))
     check("capitals, also for whole words", latin("ЖУК и Щука") == "ZHUK i Shchuka", latin("ЖУК и Щука"))
-    check("Ukrainian says г as h and и as y", latin("Привіт, як справи? Георгій") == "Pryvit, yak spravy? Heorhiy",
+    check("Ukrainian, with its own way of saying some letters", latin("Привіт, як справи? Георгій") == "Pryvit, yak spravy? Heorhiy",
           latin("Привіт, як справи? Георгій"))
     check("Greek, with its letter pairs", latin("Καλημέρα! Ευχαριστώ, μπορώ;") == "Kalimera! Evcharisto, boro;",
           latin("Καλημέρα! Ευχαριστώ, μπορώ;"))

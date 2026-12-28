@@ -153,7 +153,9 @@ def test_in_real_mpv():
         drag_in_box = ipc(sock, "get_property", "window-dragging")["data"]
         for key in ["h", "o", "l", "a", "SPACE", "x", "BS", "a", "m", "i", "g", "o"]:
             ipc(sock, "keypress", key)
-        time.sleep(0.3)
+            # at a person's pace: a busy CI machine can drop keys sent all at once
+            time.sleep(0.05)
+        time.sleep(0.5)
         ipc(sock, "keypress", "ENTER")
         for _ in range(40):
             if FakeService.answers:

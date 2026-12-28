@@ -10,6 +10,12 @@ are run in the order they appear, and each check() prints one line.
 """
 import importlib, inspect, os, sys, traceback
 
+# A Windows console can't print every script the tests use; show what it
+# can't as escapes instead of crashing on it.
+for stream in (sys.stdout, sys.stderr):
+    if hasattr(stream, "reconfigure"):
+        stream.reconfigure(errors="backslashreplace")
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
