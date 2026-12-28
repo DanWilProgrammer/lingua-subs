@@ -37,6 +37,7 @@ def test_documented_settings():
     version = re.search(r'S\.VERSION = "([^"]+)"', read("lingua-subs", "lib", "settings.lua")).group(1)
     latest = re.search(r"^## (\S+)", read("CHANGELOG.md"), re.M).group(1)
     check("CHANGELOG starts with the version in settings.lua", latest == version, (latest, version))
+    check("VERSION, which update checks read, says the same", read("VERSION").strip() == version, read("VERSION").strip())
 
 
 def test_shared_functions_exist():

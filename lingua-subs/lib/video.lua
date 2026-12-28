@@ -44,6 +44,15 @@ function S.hide_translation()
 end
 actions["hide-translation"] = S.hide_translation
 
+-- pinyin, romaji and Latin letters under lines in other scripts
+function S.toggle_latin()
+    local on = not S.look().romanize
+    S.state.overrides.romanize = on and "yes" or "no"
+    S.restyle()
+    S.say(on and "Latin letters on: pinyin, romaji and the like under lines in other scripts" or "Latin letters off", 3)
+end
+actions["latin-letters"] = S.toggle_latin
+
 actions.keep = function()
     local key = S.have_transcript()
     if not key then return end
@@ -89,7 +98,9 @@ actions["export-subs"] = function()
     if not cues or not f then S.say("Could not write to " .. dir, 6); return end
     for i, c in ipairs(cues) do
         local who = c.speaker and names[c.speaker] and (names[c.speaker] .. ": ") or ""
-        f:write(i, "\n", c.start, " --> ", c.stop, "\n", who, c.main, c.second and ("\n" .. c.second) or "", "\n\n")
+        local main = c.main .. (c.main_latin and ("\n" .. c.main_latin) or "")
+        local second = c.second and ("\n" .. c.second .. (c.second_latin and ("\n" .. c.second_latin) or "")) or ""
+        f:write(i, "\n", c.start, " --> ", c.stop, "\n", who, main, second, "\n\n")
     end
     f:close()
 

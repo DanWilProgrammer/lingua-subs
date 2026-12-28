@@ -23,7 +23,7 @@ package.preload["mp.utils"] = function() return {
     split_path = split_path,
     join_path = function(a, b) if a == "" then return b end; if a:match("[/\\]$") then return a .. b end; return a .. "/" .. b end,
     file_info = function(p) return py.file_info(p) end,
-    readdir = function(d) return py.readdir(d) end,
+    readdir = function(d, kind) return py.readdir(d, kind or "normal") end,
     format_json = function(t) return py.format_json(t) end,
     parse_json = function(s) return py.parse_json(s) end,
 } end

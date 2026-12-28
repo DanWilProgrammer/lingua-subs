@@ -15,7 +15,10 @@ The text of the subtitles goes to the translation service you chose, and nowhere
 - For streams, yt-dlp talks to the site the video comes from, as mpv itself does.
 - Flashcards go to AnkiConnect, which runs on your own computer.
 
-There is no telemetry, no account and no update check. The only exception is `ytdl_auto_update`, which is off unless you switch it on.
+There is no telemetry and no account. Two things go online only when you switch them on:
+
+- `ytdl_auto_update` lets yt-dlp update itself once a week.
+- *Tell me when there's a new version* (`update_check`) fetches a file from GitHub that holds nothing but the newest version number, at most once a day. *Check for a new version* and *Update* in Alt+G ▸ *Settings* ▸ *Updates* only reach GitHub when you pick them. GitHub sees your IP address, as with any download; nothing about you or your videos is sent.
 
 ## Keys
 

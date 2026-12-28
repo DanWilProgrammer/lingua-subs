@@ -10,6 +10,7 @@ local mp = require "mp"
 local utils = require "mp.utils"
 local srt = require "lib.srt"
 local style = require "lib.style"
+local roman = require "lib.roman"
 local S = require "lib.shared"
 
 S.hidden = false    -- "test yourself": show only the original
@@ -24,30 +25,50 @@ function S.same_words(a, b)
     return x == y or (math.abs(#x - #y) <= math.max(3, #y * 0.15) and x:sub(1, 6) == y:sub(1, 6))
 end
 
--- the lines of a video, each with its translation when there is one
-function S.build_cues(key, lang, hide)
+-- Pinyin, romaji, Latin letters for Cyrillic... under lines in another
+-- script. Alphabets are written out here; the rest comes from the AI,
+-- and a line it hasn't done yet goes on the list of lines still to ask.
+local function with_latin(key, lang, cue, id, missing)
+    local function latin(text, track)
+        local need = roman.needs(text)
+        if need == "local" then return roman.latin(text) end
+        if need ~= "ai" then return nil end
+        local done = S.roman_store(key, track)[id]
+        if not done and missing then missing[#missing + 1] = { id = id, track = track, text = text, start = cue.start, stop = cue.stop, t0 = cue.t0 } end
+        return done
+    end
+    local main_track = cue.translated and lang or "original"
+    cue.main_latin = latin(cue.main, main_track)
+    if cue.second and S.look().layout ~= "translation-only" then cue.second_latin = latin(cue.second, "original") end
+end
+
+-- the lines of a video, each with its translation when there is one;
+-- missing collects the lines the AI still has to write in Latin letters
+function S.build_cues(key, lang, hide, missing)
     local list = srt.parse(S.transcript(key))
     if not list or #list == 0 then return nil end
     local fixes = S.read_pairs(S.file(key, "fixes.txt"))
     local map = lang and S.store(key, lang)
+    local latin = S.look().romanize
     local cues = {}
     for _, c in ipairs(list) do
         local cue = { t0 = c.t0, t1 = c.t1, start = c.start, stop = c.stop, speaker = fixes[c.id] or c.speaker, main = c.text }
         local t = map and map[c.id]
         if t and t.text ~= "" and not S.same_words(t.text, c.text) then
-            cue.main = t.text
+            cue.main, cue.translated = t.text, true
             cue.second = t.fixed and S.same_words(t.fixed, c.text) and t.fixed or c.text
         end
-        if hide and cue.second then cue.main, cue.second = cue.second, nil end
+        if hide and cue.second then cue.main, cue.second, cue.translated = cue.second, nil, false end
+        if latin then with_latin(key, lang, cue, c.id, missing) end
         cues[#cues + 1] = cue
     end
     return cues
 end
 
 -- write the .ass file for a video and language; returns its path
-function S.render(key, lang, hide)
+function S.render(key, lang, hide, missing)
     if hide == nil then hide = S.hidden end
-    local cues = S.build_cues(key, lang, hide)
+    local cues = S.build_cues(key, lang, hide, missing)
     if not cues then return nil end
     local path = S.file(key, (lang or "original") .. ".ass")
     local f = io.open(path, "w")
@@ -69,8 +90,10 @@ end
 
 -- draw one track again. sub-reload would be simpler but drops the title.
 function S.display(key, lang, select)
-    local path = S.render(key, lang)
+    local missing = {}
+    local path = S.render(key, lang, nil, missing)
     if not path then return end
+    if #missing > 0 and S.fill_latin then S.fill_latin(key, lang, missing) end
     local old = track_of(path)
     if old then mp.commandv("sub-remove", old.id) end
     local choose = select or (old and old.selected)

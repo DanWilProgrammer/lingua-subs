@@ -40,6 +40,7 @@ S.load "lib.video"
 S.load "lib.answer"
 S.load "lib.doctor"
 S.load "lib.menu"
+S.load "lib.update"
 
 local o, P, actions = S.o, S.platform, S.actions
 
@@ -84,6 +85,7 @@ bind(o.key_redo_names, "redo-names", function() S.redo_names() end)
 bind(o.key_status, "status", actions.status)
 bind(o.key_lookup, "lookup", actions["lookup-open"])
 bind(o.key_hide_translation, "hide-translation", function() S.hide_translation() end)
+bind(o.key_latin, "latin-letters", function() S.toggle_latin() end)
 bind(o.key_messages, "messages", function() S.toggle_messages() end)
 bind(o.key_answer, "answer", function() S.answer_open() end)
 bind(o.key_speed_up, "speed-up", function() mp.command("osd-msg add speed 0.25") end)

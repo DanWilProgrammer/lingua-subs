@@ -256,6 +256,8 @@ local function settings_menu()
             { title = "Reset", action = { "scale", "0" }, keep_open = true },
         } },
         colour_menu(l),
+        { title = "Latin letters under other scripts", hint = check(l.romanize) .. " - pinyin, romaji, Привет as Privet, " .. S.key(o.key_latin),
+            action = { "latin-letters" }, keep_open = true },
         { title = "Background box", hint = check(l.background), action = { "set", "background", l.background and "no" or "yes" }, keep_open = true },
         picked({ id = "box", title = "Where the answer box sits", items = {
             choice("panel_position", "center", "Middle of the screen"),
@@ -301,6 +303,14 @@ local function settings_menu()
         keep_menu(),
         { title = "Ancient languages", hint = check(S.ancient_on()) .. " - Latin, Ancient Greek... rougher translations",
             icon = "history_edu", action = { "switch", "ancient", "ancient_languages" }, keep_open = true },
+        { id = "updates", title = "Updates", icon = "update",
+            hint = S.update_available and S.update_available() and (S.update_available() .. " is out") or ("version " .. S.VERSION), items = {
+            S.update_available and S.update_available()
+                and item("Update to " .. S.update_available(), "you have " .. S.VERSION .. "; restart mpv afterwards", "update")
+                or item("Check for a new version", "asks GitHub once; you have " .. S.VERSION, "check-update"),
+            { title = "Tell me when there's a new version", hint = check(S.choice("update_check")) .. " - asks GitHub once a day",
+                action = { "switch", "update_check" }, keep_open = true },
+        } },
     } }
 end
 
@@ -471,6 +481,9 @@ actions.theme = function(name)
     S.restyle()
 end
 
+actions.update = function() S.update_now() end
+actions["check-update"] = function() S.check_for_update(true) end
+
 actions.set = function(key, value)
     S.state.overrides[key] = value
     S.restyle()
@@ -539,6 +552,7 @@ end
 actions.keys = function()
     local list = {
         { o.key_menu, "this menu" }, { o.key_hide_translation, "hide or show the translation" },
+        { o.key_latin, "Latin letters (pinyin, romaji...) on or off" },
         { o.key_answer, "answer what was just said" }, { o.key_lookup, "look up a word (when switched on)" },
         { o.key_replay_line, "hear the line again" }, { o.key_previous_line, "previous line" },
         { o.key_next_line, "next line" }, { o.key_pause_each_line, "pause after every line" },
